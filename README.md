@@ -8,6 +8,8 @@ Implementasi ini diturunkan dari source milik Anda, bukan template baru. Ini fon
 
 Untuk dua laptop, ikuti [panduan development native](docs/remote-development.md). Lihat [setup server](docs/server.md), [CI/CD](docs/ci-cd.md), dan [inventory](docs/service-inventory.md). Jalur Docker lokal tetap tersedia sebagai alternatif.
 
+[Catatan verifikasi awal](docs/remote-verification.md) memuat hasil uji kedua laptop dan batas pengujian deployment.
+
 Source kedua aplikasi IAM berada langsung di monorepo, dalam 'infrastructure/iam/be-iam' dan 'infrastructure/iam/fe-iam'. Tabel berikut mencatat revisi asal sebelum adaptasi. Kedua lisensi MIT dipertahankan. go-common tetap dependency eksternal berversi.
 
 | Repository | Commit yang digunakan | Pemakaian |

@@ -58,6 +58,8 @@ ssh -o BatchMode=yes banking-server hostname
 
 Vite memuat perubahan langsung. Ulangi sesi untuk membangun ulang kode Go. Untuk debug, buka executable di `.dev` dengan debugger Go atau pasang debugger pada proses berjalan. Gunakan `$env:BANKING_API_URL` dan `$env:IAM_API_URL` jika perlu mengubah base URL Vite beserta `/api/v1`. Nilai bawaan, port dan dependensi tercantum di [inventaris](service-inventory.md). Gunakan default untuk pengujian integrasi.
 
+Tunggu hingga semua proses yang dipilih siap, termasuk pesan `ready` dari Vite. Build Go berlangsung berurutan. Pemuatan pertama frontend dapat memerlukan waktu lebih lama saat Vite menyiapkan modul. Jika halaman belum terbuka, periksa terminal dan akses [health gateway](http://localhost:8080/health) sebelum mengulang sesi.
+
 ### Akun dan isolasi
 
 - IAM server mempunyai `superadmin` hasil seed awal. Password awal di laptop kedua berada di `/opt/banking/source/.secrets/iam-seed-admin-password`. Ambil melalui sesi admin pribadi. Jangan gunakan password Docker lokal, tempel ke chat, atau simpan pada repo. Seed mempertahankan password akun yang sudah ada.
