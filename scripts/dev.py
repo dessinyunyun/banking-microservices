@@ -27,13 +27,25 @@ def remote(command, capture=False):
     return result.stdout
 
 
+def read_server(command):
+    # Retry only read-only SSH queries. Never replay migrations or service changes.
+    for delay in (2, 4, 8, 0):
+        try:
+            return remote(command, capture=True)
+        except sp.CalledProcessError as error:
+            if error.returncode != 255 or not delay:
+                raise
+            print(f"SSH unavailable. Retrying banking-server in {delay}s.", flush=True)
+            time.sleep(delay)
+
+
 def setup():
     DEV.mkdir(mode=0o700, exist_ok=True)
     if os.name == "nt":
         account = sp.check_output(["whoami"], text=True).strip()
         sp.run(["icacls", str(DEV), "/inheritance:r", "/grant:r", account + ":(OI)(CI)F"],
                check=True, stdout=sp.DEVNULL)
-    data = remote("cat /opt/banking/state/developer.json", capture=True)
+    data = read_server("cat /opt/banking/state/developer.json")
     if not all(re.fullmatch("[0-9a-f]{48}", v) for v in json.loads(data).values()):
         sys.exit("Invalid native account response")
     (DEV / "accounts.json").write_bytes(data)
@@ -42,7 +54,7 @@ def setup():
 
 
 def start_tunnel(local):
-    address = remote("ip -4 -o addr show dev eth0", capture=True).decode()
+    address = read_server("ip -4 -o addr show dev eth0").decode()
     match = re.search(r"inet ([0-9.]+)/", address)
     if not match:
         sys.exit("WSL has no IPv4 address. Run dev.ps1 recover and retry.")
