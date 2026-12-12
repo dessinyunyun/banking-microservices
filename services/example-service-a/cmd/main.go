@@ -74,6 +74,7 @@ func runApplication(ctx context.Context, logger log.Logger) (result error) {
 		}
 	}()
 
+	// Limit the initial database connection without shortening the server lifetime.
 	startupCtx, cancelStartup := newStartupContext(ctx)
 	db, err := openDatabase(startupCtx, cfg)
 	cancelStartup()
