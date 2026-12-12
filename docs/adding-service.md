@@ -9,9 +9,10 @@ Gunakan satu pola aplikasi untuk HTTP, gRPC, atau keduanya. Pilih boundary berda
 3. Buat database/user/grant sendiri dan migration SQL. Jangan mengubah nama database service lain. Init MySQL hanya berlaku untuk volume baru; database baru pada volume existing dibuat melalui langkah admin eksplisit.
 4. cmd/main.go membuka satu DB dan verifier. cmd/server/server.go membuat satu instance service per feature, lalu menginjeksikannya ke HTTP/gRPC. http.go dan grpc.go hanya memiliki registrasi transport. Pertahankan lifecycle prebind dan coordinated shutdown.
 5. Pilih operasi tiap transport. Module bisa HTTP saja, gRPC saja, atau keduanya; jangan menggandakan operasi native tanpa kebutuhan. Lihat [adding-module.md](adding-module.md).
-6. Tambahkan Compose service/image dengan root build context. Gunakan hostname service dan internal ports, tanpa publish port bisnis. Tambahkan command migration eksplisit.
+6. Tambahkan Compose service/image dengan root build context. Gunakan nama service dan port internal di `compose.yaml`. Petakan port khusus WSL di `compose.server.yaml` untuk akses lewat tunnel. Tambahkan perintah migrasi eksplisit.
 7. Tambahkan upstream gateway dari konfigurasi, satu HTTP transport/connection gRPC long-lived, dan route method/path per operasi. Register generated gateway untuk RPC; gunakan ReverseProxy untuk HTTP, bukan menulis ulang endpoint.
 8. Daftarkan permission pada IAM, middleware/interceptor, serta frontend route/navigation bila diperlukan. Frontend tetap menggunakan REST gateway.
+9. Siapkan database, izin dan migrasi dengan operator sebelum rilis pertama. Setelah perubahan masuk ke `main`, ikuti [deploy manual](ci-cd.md). Periksa `.\dev.ps1 status` untuk memastikan service baru sehat.
 
 ```yaml
 server:

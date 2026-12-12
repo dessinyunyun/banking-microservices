@@ -10,6 +10,10 @@ Laptop kedua adalah mesin development pribadi. Baseline yang diperiksa menggunak
 - Satu sesi SSH membuat local forward dari loopback laptop utama langsung ke IPv4 `eth0` WSL yang ditemukan saat tersambung. OpenSSH Windows dapat menjangkau IP itu. Tidak perlu Windows portproxy untuk setiap service. Port Docker mendengarkan pada interface WSL di jaringan NAT. Jangan aktifkan mirrored networking, IP forwarding, portproxy wildcard atau akses router tanpa meninjau ulang eksposurnya. Proses lokal tepercaya di kedua laptop dapat menjangkau port ini. Lihat [inventaris](service-inventory.md).
 - Setelah gateway dapat dijangkau, container `network-test` dihentikan dan portproxy uji `0.0.0.0:8080` dilepas. Aturan firewall lama tidak diperluas. Salinan script awal, ekspor task dan portproxy tersedia di `C:\banking-server\before-banking-20261212`. Jangan pulihkan seluruh tabel portproxy tanpa meninjau entri milik aplikasi lain.
 
+## Kapan versi server berubah
+
+Startup sesudah login memulihkan container yang sudah terpasang. Proses ini tidak memeriksa GitHub. Perintah `.\dev.ps1 recover` mengulang startup, sedangkan `.\dev.ps1 restart example-service-a` hanya mengulang proses pada versi yang terpasang. Untuk memasang versi terbaru dari `main`, jalankan [deploy manual](ci-cd.md) dari laptop utama.
+
 ## Startup dan pemulihan
 
 Task Windows **Banking Server Startup** menjalankan `C:\banking-server\startup.ps1` sesudah login. Salinan versi terkontrol ada di `infrastructure/server/startup.ps1`. Task menunggu Docker, menyimpan IP WSL dan Windows, melewati listener jika penanda `actions-paused` ada, lalu mencatat status container di `C:\banking-server\startup.log`. Wi-Fi terlambat tidak menghalangi daemon. Container utama menggunakan `unless-stopped`. Container yang sengaja dihentikan perlu dinyalakan kembali secara eksplisit. Tidak ada asumsi bahwa WSL akan aktif sebelum login.
@@ -20,7 +24,7 @@ Task Windows **Banking Server Startup** menjalankan `C:\banking-server\startup.p
 | SSH gagal | Cek Wi-Fi, `ping -4 banking-server.local` dan `ssh -o BatchMode=yes banking-server hostname`. Jika nama gagal, konfirmasi IPv4 langsung pada server dan periksa resolusi lokal. Jangan lewati pemeriksaan host key. |
 | DHCP laptop utama berubah | Periksa IPv4 Wi-Fi laptop utama dengan `ipconfig`. Dari konsol Windows server buka `wf.msc`, cari aturan inbound OpenSSH TCP 22 yang ada, catat scope lama lalu ganti Remote IP dengan satu IP klien yang sudah diverifikasi. Uji login baru sebelum menutup akses pemulihan. Jangan pilih seluruh subnet. |
 | Docker gagal | Cek log startup, `wsl.exe -d Ubuntu -u root -- service docker status`, `docker info` di WSL dan ruang disk. Verifikasi subnet dan iptables legacy sebelum meninjau konfigurasi lain. |
-| Health gagal | Gunakan `.\dev.ps1 logs nama-service`, periksa dependensi dan lakukan restart terarah. Hindari menjalankan ulang seed atau reset volume. |
+| Health gagal | Periksa log service terkait, misalnya `.\dev.ps1 logs iam`. Periksa dependensi sebelum melakukan restart terarah. Hindari menjalankan ulang seed atau reset volume. |
 | Reboot terencana | Simpan pekerjaan dan minta persetujuan dulu. Setelah login, cek log task, SSH, IP terkini, health, revisi aktif, sesi browser dan data. Uji menjalankan script manual saja tidak membuktikan startup sesudah reboot. |
 
 ## Bootstrap satu kali pada server baru
@@ -30,8 +34,19 @@ Lewati bagian ini bila `/opt/banking/state/initialized` sudah ada. Konfigurasi s
 1. Di Ubuntu WSL sebagai admin, siapkan Git, Python 3, OpenSSL, Bash, util-linux, tar, Docker dengan BuildKit dan Compose yang mendukung `!override` serta `!reset`. Siapkan direktori privat `install -d -m 700 /opt/banking /opt/banking/state /opt/banking/proxy`. Letakkan checkout bersih branch main di `/opt/banking/source`. Untuk instalasi offline GitHub, transfer Git bundle branch main hasil pemindaian melalui SSH dan gunakan `git clone --branch main /lokasi/banking.bundle /opt/banking/source` di server baru. Jangan salin folder kerja yang berisi secret.
 2. Dari root laptop utama dengan akses ke go-common, jalankan `python scripts/sync-go-cache.py`. File modul berversi dikirim melalui SSH ke proxy file lokal. Ulangi bila versi berubah. Tidak ada key GitHub pada image atau runner.
 3. Dari checkout WSL, jalankan `bash infrastructure/server/bootstrap.sh`. Script membuat environment yang belum ada, membangun image satu per satu dan memakai `manage.sh bootstrap`. Urutannya MySQL dan Redis, migrasi IAM, registrasi client, seed superadmin satu kali, migrasi A dan B, provisioning akun native, lalu health aplikasi. Marker mencegah bootstrap rutin. Jika gagal setelah inisialisasi tetapi sebelum revision pertama, periksa health dan jalankan `python3 infrastructure/server/deploy.py --initial-main` dari checkout main bersih sebagai root. Perintah khusus ini ditolak jika revision sudah tercatat.
-4. Pasang script startup yang sudah ditinjau ke lokasi task di atas setelah mencadangkan versi yang ada. Pertahankan task login. Periksa `.\dev.ps1 recover` dari laptop utama. Siapkan [akun deploy manual](ci-cd.md#konfigurasi-server).
-5. Deployment aplikasi menggunakan `/opt/banking/releases/<sha>`, `/opt/banking/state` dan secret runtime terpisah di `/opt/banking/source`. Script admin, bootstrap dan startup di direktori tetap hanya diperbarui setelah review operator. Jangan memberikan runner hak tulis pada script startup Windows.
+4. Pasang script startup yang sudah ditinjau ke lokasi task di atas setelah mencadangkan versi yang ada. Pertahankan task login. Periksa `.\dev.ps1 recover` dari laptop utama. Siapkan [akun deploy manual](ci-cd.md#konfigurasi-server) lalu jalankan `.\dev.ps1 check` dari laptop utama.
+5. Deployment aplikasi menggunakan `/opt/banking/releases/<sha>`, `/opt/banking/state` dan secret runtime terpisah di `/opt/banking/source`. Script admin, bootstrap dan startup di direktori tetap hanya diperbarui setelah review operator. Akun `banking-runner` menjalankan proses deploy saat diminta. Pertahankan hak tulis script startup Windows hanya untuk administrator.
+
+## Lokasi file di WSL
+
+| Lokasi | Fungsi |
+| --- | --- |
+| `/opt/banking/source` | Checkout admin, konfigurasi runtime, script `manage.sh` dan `receive.sh`. Pembaruan aplikasi tidak memperbarui script admin di sini. |
+| `/home/banking-runner/banking-main` | Checkout Git khusus penerima bundle. Hindari mengedit file di sini. |
+| `/opt/banking/releases/<sha>` | Salinan source per revisi untuk build dan konfigurasi Compose. |
+| `/opt/banking/state` | Revisi aktif, manifest image, penanda bootstrap, file lock dan status jeda listener. Jangan bagikan direktori ini karena juga menyimpan kredensial. |
+
+Setelah memasang server baru, `check` membaca revisi hasil bootstrap. Checkout penerima dibuat saat transfer pertama. Status GitHub runner offline memang diharapkan. Jangan mendaftarkan ulang runner untuk menjalankan deploy manual.
 
 ## Kapasitas dan keamanan
 

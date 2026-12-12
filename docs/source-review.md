@@ -1,6 +1,6 @@
 # Temuan source dan adaptasi
 
-Review dilakukan sebelum implementasi terhadap source empat repository, README, panduan penambahan module, config, migration, Docker, dan Makefile. Revision tercatat di README. Tidak ada checkout duplikat, destructive reset, perubahan source asli, push, atau remote baru.
+Catatan ini merekam tinjauan sebelum implementasi. [README](../README.md#asal-source) menyimpan revisi asal. Kedua aplikasi IAM kini berada di monorepo. Lihat [panduan rilis](ci-cd.md) untuk cara mengirim perubahan ke server.
 
 | Area | Temuan aktual | Keputusan |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Review dilakukan sebelum implementasi terhadap source empat repository, README, 
 | Fiber adapter | v3.4.0 menyediakan HTTPHandler dan HTTPHandlerWithContext; context Fiber ada pada helper LocalContextFromHTTPRequest | Gateway memakai net/http agar tidak membutuhkan bridge context/fasthttp dan buffer tambahan |
 | IAM verifier | RS256 signature, iss/aud/exp/nbf/token_use, discovery/JWKS dengan cache lima menit | Source verifier disalin ke aplikasi hasil adaptasi; algoritma tidak ditulis ulang; adapter HTTP/gRPC lokal |
 | IAM protocol | Hanya grant authorization_code, S256 PKCE, openid scope, ID/access audience berbeda | banking-frontend untuk client, banking-api untuk access audience; tidak ada client_credentials/refresh grant baru |
-| IAM session | Redis menyimpan transaksi/code/browser session; login UI terpisah; origin validation pada `/api/v1/oidc/session/*` | UI sumber yang ditemukan diintegrasikan melalui external context; exact origin/redirect dikonfigurasi |
+| IAM session | Redis menyimpan transaksi/code/browser session; login UI terpisah; origin validation pada `/api/v1/oidc/session/*` | Source UI ada di `infrastructure/iam/fe-iam` dengan origin dan redirect terdaftar |
 | IAM authorization | Roles/permissions scoped per oidc_client; kolom final `is_active` setelah migration 11 | Registrasi SQL mengikuti schema final, bukan field enabled yang lama |
 | Frontend | Page → optional Hook → Service → Axios; OIDC/sessionStorage; Can/RequirePermission; router/navigation eksplisit | Struktur dipakai ulang, Project/Tag/Task tidak dibawa sebagai module bisnis; hanya Items/Notes |
 | go-common | logging/zaplog, requestctx, status/apperror, httpx, validation, pagination, gormx, fiberx | Dipakai sebagai dependency normal pada versi starter |

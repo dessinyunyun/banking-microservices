@@ -9,8 +9,8 @@ flowchart LR
     Gateway -->|HTTP create + gRPC list/get| Note[Service B: HTTP + gRPC - Note]
     Item --> RestDB[(example_rest_db)]
     Note --> GrpcDB[(example_grpc_db)]
-    Browser -->|OIDC PKCE| IAM[IAM independen]
-    Login[Existing IAM login UI] --> IAM
+    Browser -->|OIDC PKCE| IAM[IAM backend]
+    Login[IAM frontend] --> IAM
     IAM --> IAMDB[(IAM MySQL)]
     IAM --> Redis[(Redis sessions)]
     Gateway -. Discovery / JWKS cache .-> IAM
@@ -105,7 +105,15 @@ Database grants menegakkan batas akses; tidak ada cross-service foreign key/quer
 
 ## Networking dan observability
 
-Nama Compose seperti `example-service-a` adalah DNS service pada network project, bukan IP tetap. `8080` service REST dan `50051` service gRPC adalah port internal; keduanya tidak dipublish. Gateway `127.0.0.1:8080:8080` berarti port host 8080 diteruskan ke container gateway port 8080. Port numerik yang sama pada container berbeda tidak saling bentrok. DNS discovery hanya menemukan alamat; bukan circuit breaker, retry policy, atau jaminan load balancing/availability.
+Di jaringan Compose, nama seperti `example-service-a` menunjuk ke service melalui DNS. Setiap container memiliki ruang port sendiri. A dan B masing-masing memakai HTTP 8080 dan gRPC 50051.
+
+| Mode | Akses aplikasi |
+| --- | --- |
+| Dua laptop | `compose.server.yaml` menerbitkan port tujuan di jaringan NAT WSL. `dev.ps1 start` membuat tunnel SSH ke alamat WSL saat ini dan mengikat ujung lokal ke `127.0.0.1`. |
+| Gateway native | Gateway lokal meneruskan request ke alamat loopback service native atau ke port tunnel untuk service server. Gateway di server tetap menggunakan jaringan Compose. |
+| Docker lokal | `compose.yaml` menerbitkan gateway di `127.0.0.1:8080`. Port bisnis A dan B hanya dipakai di dalam jaringan Compose. |
+
+Lihat [pemetaan port](service-inventory.md). Akses aplikasi melalui tunnel dan [transfer Git untuk deploy](ci-cd.md) adalah dua koneksi terpisah. Deploy dapat dijalankan tanpa sesi `start`.
 
 Setiap hop membuat request ID baru. Correlation ID menerima hanya format ASCII terbatas 1–128 karakter dan dipertahankan lintas hop; nilai invalid diganti. Trace ID/span ID berasal dari OpenTelemetry, tidak dibentuk dari request/correlation ID. Browser membuat correlation ID, gateway menyaringnya, HTTP/gRPC downstream menerimanya. Response publik membawa ID gateway; log service memiliki request ID sendiri dan correlation ID yang sama.
 
@@ -113,7 +121,7 @@ Logger go-common/Zap tidak mencatat token, request body, password, signing key, 
 
 ## Kafka opsional
 
-`make kafka-up` menjalankan broker/controller KRaft tunggal tanpa ZooKeeper. Container memakai `kafka:9092`; tool pada host memakai `localhost:19092`. Listener controller 9093 tidak dipublish. Replication factor satu hanya cocok development; topic tidak dibuat otomatis. Volume `kafka-data` menyimpan log. Tidak ada produser, konsumer, event schema, retry, DLQ, saga, atau outbox pada fase ini.
+Untuk dua laptop, gunakan `.\dev.ps1 kafka-on` dan `.\dev.ps1 kafka-off`. Klien native memakai `127.0.0.1:19092` selama tunnel terbuka. Untuk Docker lokal, `make kafka-up` menjalankan broker di mesin yang sama. Container menggunakan `kafka:9092`. Listener controller 9093 tidak dipublish. Replication factor satu hanya cocok development; topic tidak dibuat otomatis. Volume `kafka-data` menyimpan log. Tidak ada produser, konsumer, event schema, retry, DLQ, saga, atau outbox pada fase ini.
 
 
 ## Satu lifecycle per aplikasi

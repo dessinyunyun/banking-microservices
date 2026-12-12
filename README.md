@@ -1,105 +1,57 @@
 # banking-microservices
 
-Fondasi microservices Go yang dapat dikembangkan secara mandiri. Contoh **Service A (Item)** dan **Service B (Note)** menjalankan HTTP dan gRPC dalam satu proses, serta menunjukkan pola starter yang sama tanpa fitur bisnis perbankan. Frontend mengakses keduanya melalui REST di satu API Gateway.
+Monorepo Go dan React untuk pengembangan microservices. Service A mengelola Item, Service B mengelola Note. Keduanya melayani HTTP dan gRPC. Frontend mengakses satu API Gateway melalui REST dan login melalui IAM.
 
-Implementasi ini diturunkan dari source milik Anda, bukan template baru. Ini fondasi berorientasi operasional, **belum divalidasi untuk produksi**. Pengujian otomatis dan fitur distributed system lanjutan di luar scope.
+## Mulai dari sini
 
-## Memperbarui laptop kedua
+Gunakan [panduan pertama kali](docs/first-run.md) untuk menyiapkan laptop utama. Jika server sudah siap, jalankan perintah berikut dari **root project**, folder yang berisi `dev.ps1`. Docker berjalan di laptop kedua.
 
-Setelah push atau merge ke `main`, jalankan `.\dev.ps1 check` dari root untuk membandingkan versi. Saat siap, jalankan `.\dev.ps1 deploy`. Perintah bekerja satu kali dan hanya membangun aplikasi terdampak. Lihat [panduan deploy manual](docs/ci-cd.md).
+| Kebutuhan | Perintah PowerShell |
+| --- | --- |
+| Buka aplikasi yang terpasang di server | `.\dev.ps1 start` |
+| Kembangkan frontend dengan Vite | `.\dev.ps1 start frontend` |
+| Kembangkan Service A dengan gateway lokal | `.\dev.ps1 start example-service-a` |
+| Periksa kondisi server | `.\dev.ps1 status` |
 
-## Referensi yang digunakan
+Pilih satu sesi `start` dan biarkan terminal terbuka. Buka [aplikasi utama](http://iam.localhost:5174/items) atau [administrasi IAM](http://iam.localhost:5173/signin). Tekan Ctrl+C untuk menutup sesi. Lihat [kombinasi service dan akun](docs/remote-development.md) serta [indeks dokumentasi](docs/README.md).
 
-Untuk dua laptop, ikuti [panduan development native](docs/remote-development.md). Lihat [setup server](docs/server.md), [CI/CD](docs/ci-cd.md), dan [inventory](docs/service-inventory.md). Jalur Docker lokal tetap tersedia sebagai alternatif.
+## Deploy manual ke laptop kedua
 
-[Catatan verifikasi awal](docs/remote-verification.md) memuat hasil uji kedua laptop dan batas pengujian deployment.
+**Push dan merge ke `main` tidak langsung memperbarui server.** Saat siap, jalankan `.\dev.ps1 deploy` di laptop utama. Anda boleh memakai terminal kedua selagi sesi development berjalan.
 
-Source kedua aplikasi IAM berada langsung di monorepo, dalam 'infrastructure/iam/be-iam' dan 'infrastructure/iam/fe-iam'. Tabel berikut mencatat revisi asal sebelum adaptasi. Kedua lisensi MIT dipertahankan. go-common tetap dependency eksternal berversi.
+```powershell
+.\dev.ps1 check
+.\dev.ps1 deploy
+.\dev.ps1 status
+```
 
-| Repository | Commit yang digunakan | Pemakaian |
-| --- | --- | --- |
-| [be-starter](https://github.com/dessinyunyun/be-starter) | `dd271c9a29b029508bec114cebad3c1fd398a324` | Composition root, configuration, verifier, admin, Fiber, GORM, telemetry |
-| [fe-starter](https://github.com/dessinyunyun/fe-starter) | `4763dc248c5c69768701b767ed90526f473fe90e` | React app, OIDC, session, API client, authorization, TailAdmin |
-| [IAM](https://github.com/dessinyunyun/dessinyunyun-be-starter-rbac-auth) | `899b23bfd149c8e1e0697faa8cb55f4bf920a97d` | Backend di `infrastructure/iam/be-iam` |
-| [go-common](https://github.com/dessinyunyun/go-common) | `1d78b73fda420af3c8447be4b87ebe72531b85b2` | Module version `v0.7.5-0.20260919163002-1d78b73fda42` |
-| [IAM login UI](https://github.com/dessinyunyun/fe-rbac) | `fa1abab24096f7b99885bfc9aea9832941783cd2` | UI di `infrastructure/iam/fe-iam` |
+`check` bersifat opsional. `deploy` membandingkan versi sekali lalu mengirim perubahan dari GitHub `main` melalui SSH. Jika versinya sama, proses selesai tanpa mengunduh source atau me-restart container. Tidak ada polling berkala. [Panduan deploy](docs/ci-cd.md) menjelaskan pemilihan service, migrasi dan pemulihan.
 
-Lihat [riwayat peninjauan source](docs/source-review.md) untuk konteks awal. Snapshot assessment di docs menggambarkan kondisi sebelum implementasi remote.
+Untuk instalasi satu mesin, gunakan [panduan Docker lokal](docs/docker-local.md).
 
 ## Stack dan struktur
 
-Go toolchain 1.26.1 untuk workspace/build; Fiber v3.4.0, GORM v1.30.3, driver MySQL v1.6.0, go-common/Zap, YAML + environment overrides, golang-migrate v4.19.1 (diselaraskan dengan IAM untuk kompatibilitas workspace). gRPC v1.83.0, protobuf v1.36.11, gRPC-Gateway v2.29.0, Buf v1.50.0. React 19, TypeScript, Vite 6, Tailwind, Axios, React Router mengikuti lockfile frontend. Infrastruktur: MySQL 8.4, Redis 7.4, Kafka 3.9.1 KRaft opsional.
+Go 1.26.1, Fiber v3, GORM, MySQL 8.4, golang-migrate, Redis, Kafka opsional, gRPC, protobuf, Buf dan gRPC-Gateway. Kedua UI menggunakan React, TypeScript, Vite dan Tailwind. Versi dependency mengikuti `go.mod` dan lockfile masing-masing aplikasi.
 
 ```text
 banking-microservices/
-├── api-gateway/                 # net/http, reverse proxy, generated gateway
-├── services/
-│   ├── example-service-a/       # Item: HTTP + gRPC, one process
-│   └── example-service-b/       # Note: HTTP + gRPC, one process
-├── contracts/                  # proto, gen/go, gen/openapi, Buf, go.mod
-├── frontend/                   # fe-starter + modules/items, modules/notes
+├── api-gateway/           # HTTP dan gRPC upstream
+├── services/              # example-service-a dan example-service-b
+├── contracts/             # proto, Go, OpenAPI dan konfigurasi Buf
+├── frontend/              # UI utama
 ├── infrastructure/
-│   ├── iam/                    # build adapters, config template, registration SQL
-│   └── mysql/                  # database/user initialization
-├── scripts/setup.py            # local config only, not a scaffolding generator
+│   ├── iam/               # be-iam, fe-iam, konfigurasi dan seed
+│   ├── server/            # inventaris, build, penerimaan Git dan deploy
+│   └── mysql/             # inisialisasi database bisnis
+├── scripts/               # development native dan transfer Git
 ├── docs/
+├── dev.ps1                # perintah dari laptop utama
 ├── go.work
-├── compose.yaml                # optional Kafka profile
-├── Makefile
-└── AGENTS.md
+├── compose.yaml           # konfigurasi dasar dan Docker lokal
+└── compose.server.yaml    # konfigurasi khusus laptop kedua
 ```
 
-Batas service mengikuti tanggung jawab bisnis dan kepemilikan data, bukan protokol. Gateway tidak memiliki database atau business service. Kedua service memiliki lifecycle, module, config, migration, kredensial, dan image masing-masing. Tidak ada module common baru, generic repository, atau duplikasi endpoint. Lihat [diagram dan keputusan arsitektur](docs/architecture.md).
-
-## Development harian dengan dua laptop
-
-Mulai dari [setup laptop utama](docs/remote-development.md). Setelah setup, jalankan `.\dev.ps1 start` dari root, lalu buka [aplikasi](http://iam.localhost:5174/items). Pilih `.\dev.ps1 start frontend` untuk Vite atau `.\dev.ps1 start example-service-a` untuk Service A dan gateway native. Tutup sesi sebelumnya dengan Ctrl+C.
-
-## Alternatif satu laptop dengan Docker
-
-Ikuti [panduan Docker lokal](docs/first-run.md) untuk langkah Compose, registrasi OIDC, seed dan login.
-
-Prasyarat: Docker Desktop Linux engine aktif, Compose dengan BuildKit/additional contexts, Git SSH yang bisa membaca repository privat, verified GitHub `known_hosts`, Python 3, OpenSSL, GNU Make dan shell `sh`. Untuk Go/frontend langsung: Go 1.26.1 dan Node 22+. Di Windows gunakan Git Bash untuk Make; `python scripts/setup.py` dan `docker compose ...` juga dapat dijalankan dari PowerShell.
-
-1. Clone monorepo sekali. Kedua direktori IAM sudah disertakan. Untuk jalur Docker lokal, gunakan nilai IAM_SOURCE dan IAM_FRONTEND_SOURCE bawaan.
-
-2. Pastikan `iam.localhost` mengarah ke `127.0.0.1` di host. Browser modern biasanya mengenali `.localhost`; bila resolver OS tidak mengenalinya, tambahkan `127.0.0.1 iam.localhost` ke hosts file. Di Windows file tersebut berada di `C:/Windows/System32/drivers/etc/hosts`. Di container, Docker DNS menyediakan alias yang sama untuk IAM.
-3. Jalankan setup. Tidak ada file existing yang ditimpa, database yang diubah, atau secret yang dicetak.
-
-```sh
-make setup
-# Review path IAM_SOURCE, IAM_FRONTEND_SOURCE, SSH_KNOWN_HOSTS in .env.
-# Ensure your SSH agent has the existing GitHub key loaded.
-docker compose --profile kafka config --quiet
-make build
-make infra-up
-make iam-migrate
-make iam-register
-make iam-seed
-make migrate-up
-make up
-```
-
-`make build` meneruskan SSH agent melalui BuildKit SSH mount, dan verified known_hosts melalui secret mount. Private key Git tidak disalin ke image. RSA signing key IAM dan konfigurasi legacy secret hanya di-mount saat runtime. Jika Docker Desktop tidak dapat meneruskan agent Windows, jalankan build dari Git Bash/WSL dengan SSH agent yang kompatibel; jangan menaruh token dalam Dockerfile atau build argument.
-
-URL browser:
-
-| Fungsi | URL |
-| --- | --- |
-| Frontend | `http://iam.localhost:5174` |
-| IAM login UI | `http://iam.localhost:5173/signin` |
-| IAM discovery | `http://iam.localhost:8081/.well-known/openid-configuration` |
-| Gateway health | `http://localhost:8080/health` |
-| Public API | `http://localhost:8080/api/v1` |
-
-Gunakan hostname frontend tersebut, karena callback OIDC didaftarkan secara exact. Login UI dan IAM memakai host yang sama agar browser session cookie SameSite=Lax tidak menjadi third-party cookie. Aplikasi tetap memakai Authorization Code + S256 PKCE tanpa client secret atau refresh grant baru. Seed membuat user `superadmin` dengan role IAM `super_admin` dan role aplikasi `example_editor`; password awal ada di file lokal `.secrets/iam-seed-admin-password`. Role `example_viewer` tersedia untuk akses baca. Akun existing tidak direset. Baca [panduan IAM](docs/iam.md) untuk detail user dan role.
-
-```sh
-make logs
-make ps
-make down                 # does not delete volumes
-make kafka-up             # optional infrastructure only
-```
+Setiap service memiliki module, database, kredensial, migrasi dan image sendiri. Lihat [arsitektur](docs/architecture.md) serta [inventaris port dan dependensi](docs/service-inventory.md).
 
 ## Endpoint contoh
 
@@ -138,18 +90,13 @@ YAML selalu dibaca, kemudian environment override diterapkan. Secret tidak disim
 
 Satu MySQL bisnis melayani `example_rest_db`/`rest_user` dan `example_grpc_db`/`grpc_user`. Grant hanya pada database masing-masing. IAM memakai MySQL/volume sendiri dengan `iam_user`. Admin migration lokal memakai credential pemilik service; pemisahan user runtime dan DDL menjadi hardening berikutnya. Connection pool bisnis: maksimum 20 open, 5 idle, umur 30 menit. DSN menormalisasi waktu/session MySQL ke UTC. Tidak ada AutoMigrate atau migration otomatis saat server start.
 
-```sh
-make migrate-up
-make seed SERVICE=example-service-a       # optional
-make seed SERVICE=example-service-b       # optional
-make migrate-down SERVICE=example-service-a  # explicit, destructive one-step rollback
-```
-
-Init database/user hanya berjalan pada **volume baru**. Mengubah password `.env` tidak merotasi user dalam volume yang sudah ada. Lakukan perubahan kredensial secara eksplisit; jangan menghapus volume untuk menyelesaikan ketidaksesuaian config.
+Untuk database development gunakan `.\dev.ps1 migrate-dev example-service-a example-service-b`. Migrasi server utama mengikuti [prosedur rilis](docs/ci-cd.md#migrasi-dan-kegagalan). Pada instalasi Docker lokal, inisialisasi user dan database hanya berlaku untuk volume baru. Mengganti password di `.env` tidak merotasi kredensial yang sudah tersimpan.
 
 ## Go modules, protobuf, dan pengembangan
 
 `go.work` memudahkan editor/development. Gateway dan kedua service juga mempunyai `replace` **relatif dalam monorepo** menuju contracts; karena module belum dipublikasikan, `v0.0.0` hanya penanda lokal. Ini sengaja terdokumentasi, tidak mengarah ke checkout go-common. Docker menyalin contracts pada posisi relatif yang sama dan membangun dengan `GOWORK=off`. Service dapat dibangun sendiri dari direktori module dalam checkout monorepo; menyalin direktori Note saja memerlukan contracts atau versi contracts terpublikasi. Tidak ada dependency antarbusiness service.
+
+Untuk mengubah kontrak, jalankan langkah berikut dari root di shell dengan GNU Make. Bagian `cd frontend` hanya untuk instalasi dependency UI sebelum kompilasi gabungan.
 
 ```sh
 make tools
@@ -163,43 +110,24 @@ make compile
 
 Buf dependency dikunci di `contracts/buf.lock`, generator lokal dipin melalui `make tools`, dan semua hasil generation dilacak Git. Untuk mengubah dependency protobuf secara sengaja: `cd contracts && buf dep update`, review lockfile, lalu generate. Jangan mengedit `*.pb.go`, `*.pb.gw.go`, atau Swagger hasil generator.
 
-Panduan: [menambah microservice hybrid](docs/adding-service.md), [menambah module dan transport](docs/adding-module.md), [arsitektur](docs/architecture.md).
+### Konfigurasi transport
 
-## Status verifikasi dan batasan
+`APP_HTTP_ENABLED` dan `APP_GRPC_ENABLED` memilih transport pada service A dan B. Setidaknya satu harus aktif. Setiap transport hanya melayani operasi yang didaftarkan kepadanya. Gateway menggunakan `APP_ITEM_HTTP_URL`, `APP_ITEM_GRPC_ADDRESS`, `APP_NOTE_HTTP_URL` dan `APP_NOTE_GRPC_ADDRESS`. Perintah `dev.ps1 start` memilih upstream sesuai kombinasi service native dan remote.
 
-- Berhasil: dependency resolution, `go build ./...` dengan `GOWORK=off` pada empat module, build gabungan dengan workspace aktif, `buf format`, `buf lint`, `buf generate`, build TypeScript/Vite, dan validasi Compose dengan profil Kafka. Compatibility adjustment: migrate v4.19.1 menghindari benturan genproto lama saat workspace aktif.
-- Verifikasi tambahan: image IAM dan frontend IAM berhasil dibangun; seed admin berhasil dijalankan pada database lokal dan diulang tanpa mereset akun existing. CSS Tailwind frontend IAM berhasil disajikan.
-- Belum diverifikasi: unit/integration/e2e/load test, migrasi dari database kosong, login browser lengkap, operasi bisnis melalui service yang hidup, atau Kafka runtime.
-- Tiga warning CSS minifier berasal dari stylesheet TailAdmin yang diwarisi (`:is()` kosong). Build frontend tetap selesai.
-- IAM revision ini selalu membuat exporter tracing/metrics dan belum memiliki switch untuk menonaktifkannya. Tanpa collector dapat muncul error export/shutdown telemetry. Source IAM sengaja tidak diubah; collector tidak ditambahkan di scope ini.
-- Compose untuk development: HTTP dan gRPC internal tanpa TLS, Kafka satu broker, UI memakai Vite dev server. Port host hanya bind loopback. Health adalah liveness, bukan jaminan schema/dependency siap.
-- Deadline REST diterapkan juga secara lokal pada service. Fiber tidak otomatis menjamin propagasi disconnect browser melalui context; gRPC meneruskan deadline/cancellation RPC secara native.
-- Revocation access token mengikuti TTL IAM/JWKS cache; perubahan role tidak langsung mengubah token yang sudah diterbitkan. Bukan implementasi logout lintas semua relying party.
-- Tidak ada claim production-ready atau runtime verification yang belum dilakukan.
+## Batas verifikasi
 
-Tahap selanjutnya hanya ketika diminta: [roadmap](docs/roadmap.md).
+Lingkungan ini ditujukan untuk development. [Catatan verifikasi](docs/remote-verification.md) memisahkan hasil pengujian aktual dari batas pengujian. Lihat juga [roadmap](docs/roadmap.md).
 
+## Asal source
 
-## Konfigurasi hybrid dan perubahan nama
+Backend dan UI IAM dilacak langsung di monorepo. Kedua lisensi MIT dipertahankan. `go-common` tetap menjadi dependency eksternal berversi. Tabel ini menunjukkan revisi asal sebelum adaptasi.
 
-Kedua service menggunakan konfigurasi identik berikut. Hanya komponen enabled yang diinisialisasi dan dilayani:
+| Repository | Commit yang digunakan | Pemakaian |
+| --- | --- | --- |
+| [be-starter](https://github.com/dessinyunyun/be-starter) | `dd271c9a29b029508bec114cebad3c1fd398a324` | Composition root, configuration, verifier, admin, Fiber, GORM, telemetry |
+| [fe-starter](https://github.com/dessinyunyun/fe-starter) | `4763dc248c5c69768701b767ed90526f473fe90e` | React app, OIDC, session, API client, authorization, TailAdmin |
+| [IAM](https://github.com/dessinyunyun/dessinyunyun-be-starter-rbac-auth) | `899b23bfd149c8e1e0697faa8cb55f4bf920a97d` | Backend di `infrastructure/iam/be-iam` |
+| [go-common](https://github.com/dessinyunyun/go-common) | `1d78b73fda420af3c8447be4b87ebe72531b85b2` | Module version `v0.7.5-0.20260919163002-1d78b73fda42` |
+| [IAM login UI](https://github.com/dessinyunyun/fe-rbac) | `fa1abab24096f7b99885bfc9aea9832941783cd2` | UI di `infrastructure/iam/fe-iam` |
 
-```yaml
-server:
-  http:
-    enabled: true
-    address: ":8080"
-  grpc:
-    enabled: true
-    address: ":50051"
-```
-
-HTTP saja: `APP_HTTP_ENABLED=true APP_GRPC_ENABLED=false`. gRPC saja: kebalikannya. Keduanya: kedua flag true (default). Kedua flag false ditolak. Address harus host:port dengan port 1–65535 dan tidak boleh sama ketika keduanya aktif. Mode satu transport hanya menyediakan operasi yang memang didaftarkan pada transport itu; tidak memindahkan operasi secara otomatis.
-
-Gateway memakai empat setting: `APP_ITEM_HTTP_URL`, `APP_ITEM_GRPC_ADDRESS`, `APP_NOTE_HTTP_URL`, `APP_NOTE_GRPC_ADDRESS`. Compose mengarahkannya ke service-a/b pada 8080/50051. Untuk dua aplikasi di host yang sama, gunakan HTTP A :8082, gRPC A :50051, HTTP B :8083, gRPC B :50052 sesuai config gateway lokal.
-
-Direktori/module/hostname lama diganti menjadi example-service-a dan example-service-b. Nama database example_rest_db/example_grpc_db, user, migration dan volume tetap. File config/local.yaml existing tidak ditimpa: migrasikan bagian server/grpc lama ke server.http/server.grpc di atas, sambil mempertahankan DSN/secret Anda. Config gateway lokal yang dibuat sendiri juga perlu empat upstream baru. `make setup` tetap tidak menimpa konfigurasi existing.
-
-RPC internal CreateNote dihapus sesuai perpindahan operasi ke HTTP; GetItem ditambahkan. Native downstream Item HTTP GET-by-ID tidak lagi terdaftar. Semua path publik gateway dan kebutuhan frontend tetap. Klien gRPC internal lama harus diregenerasi; frontend tidak membutuhkan perubahan.
-
-Untuk container lama yang masih berjalan, hentikan hanya service dengan nama lama sebelum menjalankan Compose baru. Jangan gunakan down -v atau mereset database. Refactor tidak menjalankan perubahan container/database secara otomatis.
+Lihat [catatan peninjauan source](docs/source-review.md) untuk keputusan adaptasi.
