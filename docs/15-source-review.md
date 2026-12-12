@@ -1,6 +1,6 @@
-# Temuan source dan adaptasi
+# 15 · Temuan source dan adaptasi
 
-Catatan ini merekam tinjauan sebelum implementasi. [README](../README.md#asal-source) menyimpan revisi asal. Kedua aplikasi IAM kini berada di monorepo. Lihat [panduan rilis](ci-cd.md) untuk cara mengirim perubahan ke server.
+Catatan ini merekam tinjauan sebelum implementasi. [README](../README.md#asal-source) menyimpan revisi asal. Kedua aplikasi IAM kini berada di monorepo. Lihat [panduan rilis](08-deploy-manual.md) untuk cara mengirim perubahan ke server.
 
 | Area | Temuan aktual | Keputusan |
 | --- | --- | --- |
@@ -24,3 +24,7 @@ Catatan ini merekam tinjauan sebelum implementasi. [README](../README.md#asal-so
 Source verifier yang sama berada pada tiga aplikasi untuk mempertahankan deploy/build mandiri tanpa menciptakan utility module baru atau mengubah go-common. Ini duplikasi fondasi hasil adaptasi, bukan duplikasi business logic. Saat ada perbaikan keamanan verifier upstream, update salinan secara terkoordinasi berdasarkan revision; jangan diam-diam mengganti algoritmanya.
 
 Referensi teknis tambahan: [gRPC-Gateway customization](https://grpc-ecosystem.github.io/grpc-gateway/docs/mapping/customizing_your_gateway/), [Buf generation](https://buf.build/docs/generate/), [BuildKit secrets](https://docs.docker.com/build/building/secrets/), dan [Apache Kafka image](https://hub.docker.com/r/apache/kafka). API yang dipakai juga diperiksa pada source dependency versi yang dipin.
+
+---
+
+← [14 · Hasil verifikasi sebelumnya](14-remote-verification.md) · [Indeks](README.md) · [16 · Rencana lanjutan](16-roadmap.md) →

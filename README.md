@@ -4,7 +4,9 @@ Monorepo Go dan React untuk pengembangan microservices. Service A mengelola Item
 
 ## Mulai dari sini
 
-Gunakan [panduan pertama kali](docs/first-run.md) untuk menyiapkan laptop utama. Jika server sudah siap, jalankan perintah berikut dari **root project**, folder yang berisi `dev.ps1`. Docker berjalan di laptop kedua.
+Buka **[urutan dokumentasi](docs/README.md)**. Untuk instalasi baru, ikuti [01 · Laptop utama](docs/01-laptop-utama.md) sampai [05 · Login pertama](docs/05-first-run.md) dan [06 · Akun seed](docs/06-iam.md#ambil-password-awal). Jika sudah pernah menjalankan proyek, gunakan [07 · Kembali bekerja setelah jeda](docs/07-remote-development.md).
+
+Jika kedua laptop sudah siap, jalankan satu perintah berikut dari **root proyek laptop utama**, folder yang berisi `dev.ps1`. Docker berjalan di laptop kedua.
 
 | Kebutuhan | Perintah PowerShell |
 | --- | --- |
@@ -13,7 +15,9 @@ Gunakan [panduan pertama kali](docs/first-run.md) untuk menyiapkan laptop utama.
 | Kembangkan Service A dengan gateway lokal | `.\dev.ps1 start example-service-a` |
 | Periksa kondisi server | `.\dev.ps1 status` |
 
-Pilih satu sesi `start` dan biarkan terminal terbuka. Buka [aplikasi utama](http://iam.localhost:5174/items) atau [administrasi IAM](http://iam.localhost:5173/signin). Tekan Ctrl+C untuk menutup sesi. Lihat [kombinasi service dan akun](docs/remote-development.md) serta [indeks dokumentasi](docs/README.md).
+Pilih satu sesi `start` dan biarkan terminal terbuka. Buka [aplikasi utama](http://iam.localhost:5174/items) atau [administrasi IAM](http://iam.localhost:5173/signin). Tekan Ctrl+C untuk menutup sesi. Lihat [kombinasi service dan akun](docs/07-remote-development.md) serta [indeks dokumentasi](docs/README.md).
+
+Untuk menambah fitur, ikuti [11 · Modul atau endpoint](docs/11-adding-module.md). Untuk komponen dengan database dan rilis tersendiri, ikuti [12 · Service baru](docs/12-adding-service.md).
 
 ## Deploy manual ke laptop kedua
 
@@ -25,9 +29,9 @@ Pilih satu sesi `start` dan biarkan terminal terbuka. Buka [aplikasi utama](http
 .\dev.ps1 status
 ```
 
-`check` bersifat opsional. `deploy` membandingkan versi sekali lalu mengirim perubahan dari GitHub `main` melalui SSH. Jika versinya sama, proses selesai tanpa mengunduh source atau me-restart container. Tidak ada polling berkala. [Panduan deploy](docs/ci-cd.md) menjelaskan pemilihan service, migrasi dan pemulihan.
+`check` bersifat opsional. `deploy` membandingkan versi sekali lalu mengirim perubahan dari GitHub `main` melalui SSH. Jika versinya sama, proses selesai tanpa mengunduh source atau me-restart container. Tidak ada polling berkala. [Panduan deploy](docs/08-deploy-manual.md) menjelaskan pemilihan service, migrasi dan pemulihan.
 
-Untuk instalasi satu mesin, gunakan [panduan Docker lokal](docs/docker-local.md).
+Untuk instalasi satu mesin, gunakan [panduan Docker lokal](docs/13-docker-local.md).
 
 ## Stack dan struktur
 
@@ -51,7 +55,7 @@ banking-microservices/
 └── compose.server.yaml    # konfigurasi khusus laptop kedua
 ```
 
-Setiap service memiliki module, database, kredensial, migrasi dan image sendiri. Lihat [arsitektur](docs/architecture.md) serta [inventaris port dan dependensi](docs/service-inventory.md).
+Setiap service memiliki module, database, kredensial, migrasi dan image sendiri. Lihat [arsitektur](docs/09-architecture.md) serta [inventaris port dan dependensi](docs/10-service-inventory.md).
 
 ## Endpoint contoh
 
@@ -90,7 +94,7 @@ YAML selalu dibaca, kemudian environment override diterapkan. Secret tidak disim
 
 Satu MySQL bisnis melayani `example_rest_db`/`rest_user` dan `example_grpc_db`/`grpc_user`. Grant hanya pada database masing-masing. IAM memakai MySQL/volume sendiri dengan `iam_user`. Admin migration lokal memakai credential pemilik service; pemisahan user runtime dan DDL menjadi hardening berikutnya. Connection pool bisnis: maksimum 20 open, 5 idle, umur 30 menit. DSN menormalisasi waktu/session MySQL ke UTC. Tidak ada AutoMigrate atau migration otomatis saat server start.
 
-Untuk database development gunakan `.\dev.ps1 migrate-dev example-service-a example-service-b`. Migrasi server utama mengikuti [prosedur rilis](docs/ci-cd.md#migrasi-dan-kegagalan). Pada instalasi Docker lokal, inisialisasi user dan database hanya berlaku untuk volume baru. Mengganti password di `.env` tidak merotasi kredensial yang sudah tersimpan.
+Untuk database development gunakan `.\dev.ps1 migrate-dev example-service-a example-service-b`. Migrasi server utama mengikuti [prosedur rilis](docs/08-deploy-manual.md#migrasi-dan-kegagalan). Pada instalasi Docker lokal, inisialisasi user dan database hanya berlaku untuk volume baru. Mengganti password di `.env` tidak merotasi kredensial yang sudah tersimpan.
 
 ## Go modules, protobuf, dan pengembangan
 
@@ -116,7 +120,7 @@ Buf dependency dikunci di `contracts/buf.lock`, generator lokal dipin melalui `m
 
 ## Batas verifikasi
 
-Lingkungan ini ditujukan untuk development. [Catatan verifikasi](docs/remote-verification.md) memisahkan hasil pengujian aktual dari batas pengujian. Lihat juga [roadmap](docs/roadmap.md).
+Lingkungan ini ditujukan untuk development. [Catatan verifikasi](docs/14-remote-verification.md) memisahkan hasil pengujian aktual dari batas pengujian. Lihat juga [roadmap](docs/16-roadmap.md).
 
 ## Asal source
 
@@ -130,4 +134,4 @@ Backend dan UI IAM dilacak langsung di monorepo. Kedua lisensi MIT dipertahankan
 | [go-common](https://github.com/dessinyunyun/go-common) | `1d78b73fda420af3c8447be4b87ebe72531b85b2` | Module version `v0.7.5-0.20260919163002-1d78b73fda42` |
 | [IAM login UI](https://github.com/dessinyunyun/fe-rbac) | `fa1abab24096f7b99885bfc9aea9832941783cd2` | UI di `infrastructure/iam/fe-iam` |
 
-Lihat [catatan peninjauan source](docs/source-review.md) untuk keputusan adaptasi.
+Lihat [catatan peninjauan source](docs/15-source-review.md) untuk keputusan adaptasi.

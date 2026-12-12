@@ -1,6 +1,6 @@
-# Hasil verifikasi dua laptop
+# 14 · Hasil verifikasi dua laptop
 
-Catatan ini merangkum pengujian pada 12 Desember 2026. Lihat [panduan kerja](remote-development.md) untuk menjalankan sesi baru dan `.\dev.ps1 status` untuk keadaan terkini.
+Catatan ini merangkum pengujian pada 12 Desember 2026. Lihat [panduan kerja](07-remote-development.md) untuk menjalankan sesi baru dan `.\dev.ps1 status` untuk keadaan terkini.
 
 ## Deploy manual
 
@@ -9,7 +9,7 @@ Catatan ini merangkum pengujian pada 12 Desember 2026. Lihat [panduan kerja](rem
 - Menjalankan `deploy` lagi pada SHA yang sama menghasilkan `Already up to date` tanpa transfer source, build atau restart. Workflow GitHub dinonaktifkan, listener berhenti dan tidak ada run Actions untuk commit ini.
 - Uji penggantian satu aplikasi dilakukan secara manual sebelum perintah ini tersedia. Pada `6248847` hanya container Service A yang berganti ID. Sembilan container lain tetap berjalan. Login, Items, Notes dan logout berhasil diuji lagi.
 
-Untuk mengulang pemeriksaan versi, lihat [deploy manual](ci-cd.md). SHA di atas adalah contoh historis.
+Untuk mengulang pemeriksaan versi, lihat [deploy manual](08-deploy-manual.md). SHA di atas adalah contoh historis.
 
 ## Git dan server
 
@@ -39,3 +39,7 @@ Saat Vite, gateway, A dan B dijalankan native bersamaan, pemeriksaan pertama mel
 ## Riwayat GitHub Actions
 
 [Run awal](https://github.com/dessinyunyun/banking-microservices/actions/runs/48967839036), [perubahan dokumentasi](https://github.com/dessinyunyun/banking-microservices/actions/runs/48968149632) dan [perubahan Service A](https://github.com/dessinyunyun/banking-microservices/actions/runs/48968867898) berhenti sebelum GitHub membuat job. GitHub menampilkan peringatan billing. Ketiga run ini mendahului peralihan ke deployment manual. Untuk memeriksa versi server sekarang, gunakan `.\dev.ps1 check` dan `.\dev.ps1 status`.
+
+---
+
+← [13 · Alternatif satu mesin](13-docker-local.md) · [Indeks](README.md) · [15 · Asal source](15-source-review.md) →

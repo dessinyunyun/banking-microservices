@@ -1,10 +1,10 @@
-# Deploy manual dari GitHub ke laptop kedua
+# 08 · Deploy manual dari GitHub ke laptop kedua
 
 **Anda yang menentukan kapan server diperbarui.** Push atau merge ke [`main`](https://github.com/dessinyunyun/banking-microservices/tree/main) menyimpan perubahan di GitHub. Laptop kedua tetap menjalankan versi terpasang sampai Anda menjalankan `deploy`. Tidak ada polling berkala, timer, atau job GitHub Actions yang diperlukan.
 
 ## Menjalankan deploy
 
-Gunakan PowerShell di **root project pada laptop utama**. Anda memerlukan clone penuh, akses Git ke repository private dan koneksi SSH `banking-server`. Ikuti [setup pertama kali](first-run.md) jika belum siap. Perintah ini dapat dijalankan dari terminal kedua tanpa menutup sesi native.
+Gunakan PowerShell di **root project pada laptop utama**. Anda memerlukan clone penuh, akses Git ke repository private dan koneksi SSH `banking-server`. Ikuti [persiapan laptop utama](01-laptop-utama.md) dan [aktivasi deploy manual](04-bootstrap-server.md#aktifkan-deploy-manual) jika belum siap. Perintah ini dapat dijalankan dari terminal kedua tanpa menutup sesi native.
 
 | Langkah | Perintah | Hasil |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Untuk langsung memperbarui server cukup jalankan perintah ini sekali.
 
 ## Membaca hasil
 
-Contoh berikut memakai SHA pendek dari [uji deploy manual](remote-verification.md#deploy-manual).
+Contoh berikut memakai SHA pendek dari [uji deploy manual](14-remote-verification.md#deploy-manual).
 
 ```text
 Server: 6248847f107d   GitHub main: 96bc11fec076
@@ -43,7 +43,7 @@ Jika hanya kode `services/example-service-a/` berubah dan semua aplikasi sehat, 
 
 | Gejala | Tindakan |
 | --- | --- |
-| SSH tidak terhubung | Periksa `ssh -o BatchMode=yes banking-server hostname` lalu ikuti [pemulihan server](server.md#startup-dan-pemulihan). |
+| SSH tidak terhubung | Periksa `ssh -o BatchMode=yes banking-server hostname` lalu ikuti [pemulihan server](04-bootstrap-server.md#startup-dan-pemulihan). |
 | Origin tidak sesuai atau akses GitHub ditolak | Periksa `git remote get-url origin` dan `git ls-remote origin refs/heads/main`. Pastikan origin menunjuk repository banking dan akun memiliki akses baca. |
 | Main berubah saat diambil | Ulangi `check`, tinjau perubahan terbaru, lalu jalankan `deploy` kembali. |
 | Deploy lain sedang berjalan | Tunggu sampai proses tersebut selesai. Periksa `status` sebelum mencoba kembali. |
@@ -57,7 +57,7 @@ Jika `check` menunjukkan bahwa GitHub lebih baru dan perbandingan hanya berisi d
 
 ## Konfigurasi server
 
-Laptop kedua memakai akun Linux `banking-runner` untuk menjalankan Docker. Akses grup Docker [memberikan kendali setara root](https://docs.docker.com/engine/install/linux-postinstall/). Pada instalasi baru setelah bootstrap, administrator yang menyetujui akses tersebut menjalankan `bash infrastructure/server/install-runner.sh --approve-docker-access --manual-only` dari `/opt/banking/source` di WSL. Mode ini tidak membutuhkan paket runner atau token GitHub. Pertahankan script `infrastructure/server/receive.sh` di checkout admin tersebut. Tinjau perubahan script admin secara terpisah sebelum memasangnya.
+Laptop kedua memakai akun Linux `banking-runner` untuk menjalankan Docker. Akses grup Docker [memberikan kendali setara root](https://docs.docker.com/engine/install/linux-postinstall/). Ikuti [aktivasi satu kali setelah bootstrap](04-bootstrap-server.md#aktifkan-deploy-manual). Pertahankan script `infrastructure/server/receive.sh` di checkout admin tersebut. Tinjau perubahan script admin secara terpisah sebelum memasangnya.
 
 Di laptop utama, `scripts/release.py` memeriksa origin dan SHA main, lalu mengirim Git bundle melalui SSH. Di laptop kedua, `infrastructure/server/receive.sh` menerima bundle sebagai pengguna `banking-runner`. Server memeriksa SHA bundle, hubungan riwayat Git dan revisi aktif sebelum deploy. Checkout khusus berada di `/home/banking-runner/banking-main`. Transfer pertama bisa mencakup seluruh riwayat, berikutnya cukup selisih dari revisi aktif. Jika riwayat divergen, hentikan rilis dan periksa asal perubahannya. Jangan force push atau reset checkout server.
 
@@ -69,8 +69,8 @@ File lock `receive.lock` melindungi checkout selama transfer dan `deploy.lock` m
 
 | Perubahan | Build |
 | --- | --- |
-| Path aplikasi di [inventaris](service-inventory.md) | Hanya aplikasi terkait |
-| `contracts/` | Buf lint dan A, B serta gateway |
+| Path aplikasi di [inventaris](10-service-inventory.md) | Hanya aplikasi terkait |
+| `contracts/` selain dokumentasi | Buf lint serta build aplikasi dengan `contracts: true`, saat ini A, B dan gateway |
 | `infrastructure/iam/seed-admin/` | Image IAM, tanpa mengulang seed |
 | `go.Dockerfile` | Empat aplikasi Go |
 | `ui.Dockerfile` atau `nginx.conf` | Kedua UI |
@@ -90,4 +90,11 @@ Untuk diagnosis operator, `python3 infrastructure/server/deploy.py --plan` di ch
 - Bootstrap, registrasi OIDC dan seed bukan bagian dari rilis rutin. Perubahan migration, init database, SQL registrasi atau template IAM menghentikan otomatisasi untuk review operator. Gunakan perubahan kompatibel bertahap agar aplikasi lama masih dapat berjalan. Tinjau callback dan izin yang sudah ada sebelum mengubah registrasi client.
 - Sebelum mengubah schema main, simpan dump database pemilik di direktori privat server, misalnya dari shell root WSL dengan `umask 077` lalu `docker exec banking-server-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers example_rest_db' > /opt/banking/state/example_rest_db-$(date +%s).sql`. Periksa keberhasilan exit, ukuran dan restore di database disposable. Sesuaikan container dan nama DB untuk B atau IAM. Simpan salinan terenkripsi terpisah. Jangan unggah dump ke Git.
 - Setelah review, backup, persetujuan dan penerapan migration terarah dari image kandidat, operator mencatat persetujuan dengan `touch /opt/banking/state/schema-reviewed-<sha>` di WSL dan menjalankan ulang `.\dev.ps1 deploy`. Ganti placeholder dengan SHA penuh. Untuk perubahan infra, terapkan secara manual dan verifikasi terlebih dahulu sebelum marker `infra-reviewed-<sha>`. Jika riwayat Git berbeda, periksa riwayat bersama operator. Jalur manual hanya menerima fast-forward. Marker hanya bukti review, tidak menjalankan SQL.
-- Kegagalan build membiarkan aplikasi lama tetap aktif. Bila readiness gagal, script mencoba mengembalikan aplikasi yang terkena dampak menggunakan manifest sebelumnya. Periksa health dan log jika pemulihan juga gagal. Revisi tetap sama jika rilis gagal. Untuk rollback manual setelah rilis berhasil, periksa dahulu `state/previous-revision`, ketersediaan image dan kompatibilitas schema. Dari `/home/banking-runner/banking-main` di WSL, jalankan `python3 infrastructure/server/deploy.py --rollback` lalu periksa status. Hanya satu rilis aplikasi sebelumnya yang disimpan sebagai target manual. Tidak ada rollback database otomatis atau penghapusan volume.
+
+### Rollback aplikasi
+
+Kegagalan build membiarkan aplikasi lama tetap aktif. Bila readiness gagal, script mencoba mengembalikan aplikasi yang terkena dampak menggunakan manifest sebelumnya. Periksa health dan log jika pemulihan juga gagal. Revisi tetap sama jika rilis gagal. Untuk rollback manual setelah rilis berhasil, periksa dahulu `state/previous-revision`, ketersediaan image dan kompatibilitas schema. Jalankan sebagai `banking-runner` di WSL dari `/home/banking-runner/banking-main` dengan perintah `python3 infrastructure/server/deploy.py --rollback` lalu periksa status. Hanya satu rilis aplikasi sebelumnya yang disimpan sebagai target manual. Tidak ada rollback database otomatis atau penghapusan volume.
+
+---
+
+← [07 · Kembali bekerja](07-remote-development.md) · [Indeks](README.md) · [09 · Pahami arsitektur](09-architecture.md) →

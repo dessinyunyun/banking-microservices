@@ -1,6 +1,6 @@
-# Docker lokal di satu mesin
+# 13 · Docker lokal di satu mesin
 
-Untuk dua laptop, ikuti [setup laptop utama](first-run.md). Di jalur satu mesin ini, hentikan sesi `dev.ps1 start` sebelum menjalankan Compose agar port loopback tidak bertabrakan. `dev.ps1 deploy` hanya menargetkan laptop kedua.
+Untuk dua laptop, ikuti [setup laptop utama](01-laptop-utama.md). Jika belum punya clone, gunakan [langkah clone](01-laptop-utama.md#alat-dan-clone) kemudian lanjutkan di sini. Di jalur satu mesin ini, hentikan sesi `dev.ps1 start` sebelum menjalankan Compose agar port loopback tidak bertabrakan. `dev.ps1 deploy` hanya menargetkan laptop kedua.
 
 Panduan ini menjalankan seluruh aplikasi melalui Docker Compose untuk development lokal, dengan database baru milik project. **Jalankan semua perintah dari root project**, yaitu folder yang berisi `compose.yaml`, `Makefile`, dan direktori `frontend/`, `services/`, serta `infrastructure/`. Lokasi checkout di laptop bebas; tidak harus mengikuti path tertentu. Jalankan setiap tahap secara berurutan dan lanjutkan hanya setelah tahap sebelumnya berhasil.
 
@@ -17,6 +17,8 @@ git --version
 python --version
 openssl version
 ```
+
+Jika `openssl` tidak dikenali di PowerShell, buka Git Bash bawaan Git for Windows dan periksa `openssl version` dari terminal itu. Pastikan Python, Docker dan SSH juga tersedia di terminal yang menjalankan perintah terkait.
 
 Di Windows, buka terminal PowerShell atau Git Bash pada root project. Jika terminal sudah berada di folder tersebut, tidak perlu berpindah direktori. Seluruh langkah Compose di panduan ini tetap dijalankan dari root, termasuk build frontend dan migrasi service; tidak perlu masuk ke folder `frontend/` atau `services/`.
 
@@ -110,13 +112,13 @@ Setelah migrasi dan registrasi IAM berhasil, buat user admin serta role:
 docker compose run --rm --no-deps iam-seed
 ```
 
-Seed membuat username `superadmin`, role IAM `super_admin`, serta assignment aplikasi `example_editor`. Role `example_viewer` juga disiapkan untuk akses baca saja. Password awal dibaca dari `.secrets/iam-seed-admin-password`, lalu disimpan sebagai hash bcrypt di database. Buka file lokal tersebut di editor untuk melihat password; jangan commit atau membagikannya. Seed tidak mencetak password.
+Seed membuat username `superadmin`, role IAM `super_admin`, serta assignment aplikasi `example_editor`. Role `example_viewer` juga disiapkan untuk akses baca saja. Password awal dibaca dari `.secrets/iam-seed-admin-password`, lalu disimpan sebagai hash bcrypt di database. Ikuti [cara mengambil password lokal](06-iam.md#iam-docker-lokal). Jangan commit atau membagikannya. Seed tidak mencetak password.
 
 Seed dijalankan **setelah `iam-migrate` dan `iam-register`, sebelum login pertama**; server IAM tidak perlu berjalan. Semua perubahan seed dilakukan dalam satu transaksi. Jika user sudah ada, password dan profilnya dipertahankan, sedangkan role yang diperlukan dipasang. Akun yang soft-deleted tidak dipulihkan otomatis. File password hanya berlaku untuk akun yang baru dibuat oleh seed, bukan untuk akun existing.
 
 Registrasi memakai client ID `banking-frontend`, audience `banking-api`, dan callback `http://iam.localhost:5174/auth/callback`. SQL registrasi tidak membuat akun pengguna. Jangan menjalankan seed akun bawaan dari repository referensi IAM untuk mengikuti panduan ini.
 
-Langkah ini ditujukan untuk database development project. Jika memakai database IAM yang sudah berisi data, tinjau migrasi dan registrasinya lebih dahulu sesuai [panduan IAM](iam.md).
+Langkah ini ditujukan untuk database development project. Jika memakai database IAM yang sudah berisi data, tinjau migrasi dan registrasinya lebih dahulu sesuai [panduan IAM](06-iam.md).
 
 ## 7. Jalankan aplikasi
 
@@ -188,7 +190,7 @@ docker compose --profile kafka up -d kafka
 | Request bisnis menghasilkan 403 | Pastikan user mendapat role aplikasi dan lakukan login ulang setelah assignment. |
 | Log IAM berisi error exporter ke port 4318 | Revision IAM ini selalu mengaktifkan telemetry, sedangkan Compose belum menyertakan collector. Periksa log startup lain dan discovery untuk menentukan status aplikasi. |
 
-Jangan gunakan `docker compose down -v` untuk restart biasa karena menghapus volume database. Detail konfigurasi, cookie, dan permission tersedia di [iam.md](iam.md); struktur aplikasi dijelaskan di [architecture.md](architecture.md).
+Jangan gunakan `docker compose down -v` untuk restart biasa karena menghapus volume database. Detail konfigurasi, cookie, dan permission tersedia di [06-iam.md](06-iam.md); struktur aplikasi dijelaskan di [09-architecture.md](09-architecture.md).
 
 ## Jika project sudah pernah dijalankan sebelum seed admin tersedia
 
@@ -204,4 +206,8 @@ Kemudian jalankan migrasi IAM dan registrasi client dari tahap 6, disusul `docke
 
 ## Verifikasi
 
-Validasi Compose, build image IAM dan pengulangan seed admin pada database lokal berhasil. Seed mempertahankan akun yang sudah ada. Untuk pengujian browser dan deployment dua laptop, lihat [hasil verifikasi server](remote-verification.md).
+Validasi Compose, build image IAM dan pengulangan seed admin pada database lokal berhasil. Seed mempertahankan akun yang sudah ada. Untuk pengujian browser dan deployment dua laptop, lihat [hasil verifikasi server](14-remote-verification.md).
+
+---
+
+← [12 · Tambahkan service](12-adding-service.md) · [Indeks](README.md) · [14 · Hasil verifikasi sebelumnya](14-remote-verification.md) →

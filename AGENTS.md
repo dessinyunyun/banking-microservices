@@ -9,7 +9,7 @@ Build a reusable microservices foundation, not a banking application. Explain wo
 - Independent IAM: https://github.com/dessinyunyun/dessinyunyun-be-starter-rbac-auth
 - Shared Go utilities: https://github.com/dessinyunyun/go-common
 - Existing IAM login UI: https://github.com/dessinyunyun/fe-rbac
-- README records exact revisions; docs/source-review.md records source findings.
+- README records exact revisions; docs/15-source-review.md records source findings.
 - Treat original repositories as read-only. Do not overwrite uncommitted work, reset, push, create remote repositories, or modify originals without explicit approval. Prefer project-local adaptations.
 - Never copy nested .git directories, credentials, private keys or local environment files. Both IAM source directories are tracked here. Keep upstream checkouts untouched.
 
@@ -33,7 +33,7 @@ Build a reusable microservices foundation, not a banking application. Explain wo
 - Authenticate at gateway and service boundaries. Exact operation authorization belongs to service routes/interceptors. Never trust caller user/role/permission headers.
 - Reuse the adapted IAM RS256/JWKS verifier; do not rewrite JWT algorithms or disable signature, issuer, audience, expiry or token-use checks. Coordinate verifier upstream fixes across the three application-local copies.
 - IAM supports Authorization Code + S256 PKCE; legacy refresh tokens are not OIDC refresh grant support. Do not add OAuth grants or refresh mechanisms without approval.
-- Keep issuer reachable and identical in browser and containers. See docs/iam.md before changing domains, cookies, callback or login origins.
+- Keep issuer reachable and identical in browser and containers. See docs/06-iam.md before changing domains, cookies, callback or login origins.
 - Edit .proto source, then use pinned tools and Buf to regenerate. Never manually edit generated protobuf, gateway or OpenAPI files. Review buf.lock dependency changes.
 
 ## Data, configuration and operations
@@ -58,4 +58,4 @@ Build a reusable microservices foundation, not a banking application. Explain wo
 - Current business examples are only Items and Notes. Do not add banking features or future distributed-system patterns automatically.
 - Do not add testing infrastructure, new tests, mocks, coverage or CI testing pipelines during this foundation phase. Do not run a comprehensive test suite. Dependency resolution, compilation, protobuf generation/lint and Compose configuration validation are appropriate.
 - Preserve tests in the original repositories. Never claim production validation or runtime behavior that was not verified.
-- Future-only topics are documented in docs/roadmap.md: banking services, real inter-service calls, Kafka workflows, outbox, idempotency, saga/recovery, retries, circuit breaker, DLQ, ledger/ACID, distributed tracing, testing and production hardening.
+- Future-only topics are documented in docs/16-roadmap.md: banking services, real inter-service calls, Kafka workflows, outbox, idempotency, saga/recovery, retries, circuit breaker, DLQ, ledger/ACID, distributed tracing, testing and production hardening.

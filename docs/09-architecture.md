@@ -1,6 +1,15 @@
-# Arsitektur
+# 09 · Arsitektur
 
-Setiap proses memiliki composition root eksplisit. Pilihan transport mengikuti konsumen, kontrak, kebutuhan streaming, biaya operasional, dan integrasi. REST paling langsung untuk browser; gRPC memberi kontrak protobuf untuk konsumen internal. Kafka baru tersedia sebagai infrastruktur; belum ada producer/consumer atau framework transport universal.
+Browser memanggil satu API Gateway untuk data bisnis. Gateway meneruskan operasi ke Service A untuk Item dan Service B untuk Note. Keduanya mendukung HTTP dan gRPC. Nama database lama tetap dipakai untuk menjaga data yang sudah ada.
+
+| Saat menelusuri kode | Mulai di |
+| --- | --- |
+| URL publik dan pemilihan transport | [`api-gateway/pkg/adapter/gateway/gateway.go`](../api-gateway/pkg/adapter/gateway/gateway.go) |
+| Kontrak RPC dan pemetaan ke HTTP | [`item.proto`](../contracts/proto/example/v1/item.proto) dan [`note.proto`](../contracts/proto/example/v1/note.proto) |
+| Dependency di dalam proses Go | [`server.go` untuk A](../services/example-service-a/cmd/server/server.go) dan [`server.go` untuk B](../services/example-service-b/cmd/server/server.go) |
+| Alamat upstream dan port pada tiap mode | [Inventaris service](10-service-inventory.md) |
+
+## Komponen dan alur data
 
 ```mermaid
 flowchart LR
@@ -19,7 +28,9 @@ flowchart LR
     Kafka[Kafka KRaft optional - no business consumers]
 ```
 
-REST menggunakan ReverseProxy standar, bukan satu handler gateway per endpoint. Autentikasi gateway memvalidasi token sebelum forwarding; authorization operation-specific tetap dimiliki service. Service memverifikasi lagi token yang sama agar tidak bergantung pada identity header dari caller.
+## Alur HTTP untuk daftar Item
+
+Gateway memeriksa token dan memakai `ReverseProxy` untuk meneruskan request. Service memeriksa kembali token dan izin operasi. Identitas berasal dari token terverifikasi.
 
 ```mermaid
 sequenceDiagram
@@ -37,7 +48,9 @@ sequenceDiagram
     GW-->>UI: Preserve body/status
 ```
 
-Generated gRPC-Gateway handler memetakan HTTP annotation ke gRPC client, memakai satu connection long-lived per aplikasi. Hanya header Authorization yang secara khusus diteruskan runtime, ditambah metadata yang dipilih server (`x-correlation-id`, W3C trace context). Header Grpc-Metadata, user/role/permission palsu, dan Grpc-Timeout caller tidak dipercaya.
+## Alur gRPC untuk detail Note
+
+Handler hasil generator gRPC-Gateway memetakan HTTP annotation ke gRPC client, memakai satu connection long-lived per aplikasi. Hanya header Authorization yang secara khusus diteruskan runtime, ditambah metadata yang dipilih server (`x-correlation-id`, W3C trace context). Header Grpc-Metadata, user/role/permission palsu, dan Grpc-Timeout caller tidak dipercaya.
 
 ```mermaid
 sequenceDiagram
@@ -55,7 +68,9 @@ sequenceDiagram
     GW-->>UI: HTTP 200 + go-common envelope
 ```
 
-Service dan Repository tidak menerima Fiber context atau protobuf messages. Handler bertanggung jawab atas binding/validation transport, mapping input/output, serta status transport. Service mengatur semantic/business rules dan mengubah technical repository error menjadi application error. Repository mengakses GORM, memetakan model ke entity, dan memiliki local transaction jika use case membutuhkannya.
+## Pembagian tanggung jawab dalam modul
+
+Handler memvalidasi request dan mengubah format input serta output. Service menerapkan aturan bisnis dan mengubah error teknis menjadi error aplikasi. Repository mengakses GORM, memetakan model ke entity dan mengelola transaksi lokal. Interface service memakai `context.Context` serta tipe aplikasi.
 
 ```mermaid
 flowchart LR
@@ -67,7 +82,11 @@ flowchart LR
     GORM --> DB[(Owned database)]
 ```
 
-Diagram menunjukkan alternatif, bukan kewajiban menjalankan ketiga handler. Kedua aplikasi menjalankan HTTP dan gRPC default, dengan service/repository yang sama per module. Setiap operasi hanya punya satu native handler. Tidak ada dependency bisnis antarkedua contoh. Jika nanti dibutuhkan, interface milik konsumen mengikuti `ProjectFinder`; adapter HTTP atau gRPC memetakan wire DTO menjadi entity milik konsumen dan meneruskan cancellation/metadata. Koneksi tidak dibuat per request.
+A dan B mengaktifkan HTTP dan gRPC secara default. Keduanya memakai instance service dan repository yang sama per modul, dengan satu handler native untuk setiap operasi. Belum ada handler event atau panggilan bisnis antarkedua service. Lihat [langkah penambahan modul](11-adding-module.md).
+
+## Login dan pemeriksaan access token
+
+[Konfigurasi IAM](06-iam.md#referensi-integrasi-oidc) menentukan client, callback, issuer dan audience yang diharapkan.
 
 ```mermaid
 sequenceDiagram
@@ -87,10 +106,12 @@ sequenceDiagram
     API->>API: Verify signature, issuer, audience, expiry, permission
 ```
 
+## Kepemilikan database
+
 ```mermaid
 flowchart TB
-    Rest[REST process + rest_user] --> R[(example_rest_db)]
-    Grpc[gRPC process + grpc_user] --> G[(example_grpc_db)]
+    Rest[Service A + rest_user] --> R[(example_rest_db)]
+    Grpc[Service B + grpc_user] --> G[(example_grpc_db)]
     IAM[IAM process + iam_user] --> I[(iam database)]
     subgraph BusinessMySQL[One business MySQL server]
         R
@@ -101,7 +122,7 @@ flowchart TB
     end
 ```
 
-Database grants menegakkan batas akses; tidak ada cross-service foreign key/query/model. Migration dijalankan per service melalui admin, tidak otomatis oleh startup. Volume dibuat khusus project Compose baru, tidak menggunakan database existing Anda.
+Setiap akun dibatasi ke database pemilik. Masing-masing service menjalankan migrasi melalui binary admin terpisah. Hindari foreign key, query dan model persistence lintas service. Pada [mode native](07-remote-development.md#akun-dan-isolasi) akun development memakai schema `_dev` secara default.
 
 ## Networking dan observability
 
@@ -113,7 +134,7 @@ Di jaringan Compose, nama seperti `example-service-a` menunjuk ke service melalu
 | Gateway native | Gateway lokal meneruskan request ke alamat loopback service native atau ke port tunnel untuk service server. Gateway di server tetap menggunakan jaringan Compose. |
 | Docker lokal | `compose.yaml` menerbitkan gateway di `127.0.0.1:8080`. Port bisnis A dan B hanya dipakai di dalam jaringan Compose. |
 
-Lihat [pemetaan port](service-inventory.md). Akses aplikasi melalui tunnel dan [transfer Git untuk deploy](ci-cd.md) adalah dua koneksi terpisah. Deploy dapat dijalankan tanpa sesi `start`.
+Lihat [pemetaan port](10-service-inventory.md). Akses aplikasi melalui tunnel dan [transfer Git untuk deploy](08-deploy-manual.md) adalah dua koneksi terpisah. Deploy dapat dijalankan tanpa sesi `start`.
 
 Setiap hop membuat request ID baru. Correlation ID menerima hanya format ASCII terbatas 1–128 karakter dan dipertahankan lintas hop; nilai invalid diganti. Trace ID/span ID berasal dari OpenTelemetry, tidak dibentuk dari request/correlation ID. Browser membuat correlation ID, gateway menyaringnya, HTTP/gRPC downstream menerimanya. Response publik membawa ID gateway; log service memiliki request ID sendiri dan correlation ID yang sama.
 
@@ -141,4 +162,6 @@ flowchart LR
   Drain --> Close[Close shared DB and telemetry]
 ```
 
-Gateway mendaftarkan GET/POST collection dan GET detail secara eksplisit. GET Item detail masuk generated ItemService handler, sedangkan POST Note masuk reverse proxy service B. Tidak ada catch-all reverse proxy per service yang menutupi route protobuf.
+---
+
+← [08 · Perbarui server saat diperlukan](08-deploy-manual.md) · [Indeks](README.md) · [10 · Cari service dan port](10-service-inventory.md) →
