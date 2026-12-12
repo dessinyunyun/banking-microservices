@@ -1,0 +1,7 @@
+CREATE TABLE note (
+    id VARCHAR(36) NOT NULL PRIMARY KEY,
+    title VARCHAR(150) NOT NULL,
+    content VARCHAR(1000) NOT NULL DEFAULT '',
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,0 +1,19 @@
+app:
+  name: api-gateway
+  version: "0.1.0"
+server:
+  port: ":8080"
+  allowed_origins: ["http://iam.localhost:5174"]
+resource_server:
+  issuer: "http://iam.localhost:8081"
+  audience: "banking-api"
+gateway:
+  item_http_url: "http://localhost:8082"
+  note_grpc_address: "localhost:50052"
+  item_grpc_address: "localhost:50051"
+  note_http_url: "http://localhost:8083"
+  timeout_seconds: 10
+telemetry:
+  enabled: false
+  service_name: api-gateway
+  otlp_endpoint: "localhost:4318"

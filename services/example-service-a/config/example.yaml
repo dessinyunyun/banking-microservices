@@ -1,0 +1,19 @@
+app:
+  name: example-service-a
+  version: "0.1.0"
+database:
+  dsn: ""
+server:
+  http:
+    enabled: true
+    address: ":8080"
+  grpc:
+    enabled: true
+    address: ":50051"
+resource_server:
+  issuer: "http://iam.localhost:8081"
+  audience: "banking-api"
+telemetry:
+  enabled: false
+  service_name: example-service-a
+  otlp_endpoint: "localhost:4318"

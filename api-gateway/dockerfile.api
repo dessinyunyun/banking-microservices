@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1.7
+FROM golang:1.26.1-alpine AS builder
+RUN apk add --no-cache git openssh-client ca-certificates && mkdir -p /root/.ssh
+ENV GOWORK=off GOPRIVATE=github.com/dessinyunyun/*
+WORKDIR /src/api-gateway
+COPY contracts /src/contracts
+COPY api-gateway/go.mod api-gateway/go.sum ./
+RUN --mount=type=ssh,required=true --mount=type=secret,id=known_hosts,target=/root/.ssh/known_hosts,required=true     git config --global url."git@github.com:".insteadOf "https://github.com/" && go mod download
+COPY api-gateway/cmd ./cmd
+COPY api-gateway/config ./config
+COPY api-gateway/pkg ./pkg
+RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o /out/server ./cmd
+
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates && addgroup -S app && adduser -S app -G app
+WORKDIR /app
+COPY --from=builder /out/server /app/bin/server
+COPY api-gateway/config/example.yaml /app/config/example.yaml
+USER app
+ENTRYPOINT ["/app/bin/server"]
+CMD ["-config", "/app/config/example.yaml"]

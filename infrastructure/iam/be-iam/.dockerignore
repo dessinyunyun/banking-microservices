@@ -1,0 +1,8 @@
+.git
+.env
+bin
+tmp
+vendor
+config/local.yaml
+config/oidc-private.pem
+*.out

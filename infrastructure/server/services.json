@@ -1,0 +1,8 @@
+{
+  "iam": {"path":"infrastructure/iam/be-iam","http":8081,"wsl":18081},
+  "iam-frontend": {"path":"infrastructure/iam/fe-iam","http":5173,"wsl":15173},
+  "example-service-a": {"path":"services/example-service-a","http":8082,"grpc":50051,"wsl":18082,"wslGrpc":51051,"db":"example_rest_db","account":"a","upstream":"ITEM","contracts":true},
+  "example-service-b": {"path":"services/example-service-b","http":8083,"grpc":50052,"wsl":18083,"wslGrpc":51052,"db":"example_grpc_db","account":"b","upstream":"NOTE","contracts":true},
+  "api-gateway": {"path":"api-gateway","http":8080,"wsl":18080,"contracts":true},
+  "frontend": {"path":"frontend","http":5174,"wsl":15174}
+}

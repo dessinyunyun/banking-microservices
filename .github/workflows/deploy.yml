@@ -1,0 +1,21 @@
+name: Deploy banking development server
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: banking-server-main
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'dessinyunyun/banking-microservices' && github.event.repository.private == true && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, banking-server]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate, build serially and reconcile main
+        run: python3 infrastructure/server/deploy.py

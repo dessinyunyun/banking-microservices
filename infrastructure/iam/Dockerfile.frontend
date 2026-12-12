@@ -1,0 +1,8 @@
+FROM node:22-alpine
+WORKDIR /app
+COPY --from=iam_frontend_source package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY --from=iam_frontend_source src ./src
+COPY --from=iam_frontend_source public ./public
+COPY --from=iam_frontend_source index.html vite.config.ts postcss.config.js tsconfig*.json ./
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]

@@ -1,0 +1,108 @@
+# WSL2 NAT only. Clients use authenticated SSH local forwards to WSL eth0.
+x-log: &log
+  driver: json-file
+  options: {max-size: "5m", max-file: "3"}
+x-app: &app
+  restart: unless-stopped
+  logging: *log
+  mem_limit: 128m
+  stop_grace_period: 25s
+x-health: &health
+  interval: 15s
+  timeout: 4s
+  retries: 6
+  start_period: 15s
+  test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+x-db: &db
+  logging: *log
+  mem_limit: 480m
+  command: ["--innodb-buffer-pool-size=96M", "--max-connections=48", "--performance-schema=OFF", "--table-open-cache=256", "--innodb-log-buffer-size=8M", "--binlog-expire-logs-seconds=259200"]
+
+services:
+  mysql:
+    <<: *db
+    ports: ["0.0.0.0:13306:3306"]
+  iam-mysql:
+    <<: *db
+    ports: ["0.0.0.0:13307:3306"]
+  redis:
+    logging: *log
+    mem_limit: 128m
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    ports: ["0.0.0.0:16379:6379"]
+  redis-dev:
+    image: redis:7.4.2-alpine
+    profiles: [dev-iam]
+    logging: *log
+    restart: unless-stopped
+    mem_limit: 96m
+    command: ["redis-server", "--maxmemory", "48mb", "--maxmemory-policy", "noeviction", "--save", ""]
+    ports: ["0.0.0.0:16380:6379"]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+  iam:
+    <<: *app
+    build: !reset null
+    image: banking-iam:${IMAGE_IAM:-local}
+    command: ["-config", "/run/secrets/iam_config"]
+    mem_limit: 192m
+    ports: !override ["0.0.0.0:18081:8081"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/.well-known/openid-configuration"]
+  iam-seed:
+    image: banking-iam:${IMAGE_IAM:-local}
+    logging: *log
+  example-service-a:
+    <<: *app
+    build: !reset null
+    image: banking-example-service-a:${IMAGE_EXAMPLE_SERVICE_A:-local}
+    ports: ["0.0.0.0:18082:8080", "0.0.0.0:51051:50051"]
+    healthcheck: *health
+  example-service-b:
+    <<: *app
+    build: !reset null
+    image: banking-example-service-b:${IMAGE_EXAMPLE_SERVICE_B:-local}
+    ports: ["0.0.0.0:18083:8080", "0.0.0.0:51052:50051"]
+    healthcheck: *health
+  api-gateway:
+    <<: *app
+    build: !reset null
+    image: banking-api-gateway:${IMAGE_API_GATEWAY:-local}
+    ports: !override ["0.0.0.0:18080:8080"]
+    healthcheck: *health
+  frontend:
+    <<: *app
+    build: !reset null
+    image: banking-frontend:${IMAGE_FRONTEND:-local}
+    environment: !reset {}
+    mem_limit: 48m
+    ports: !override ["0.0.0.0:15174:80"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+  iam-frontend:
+    <<: *app
+    build: !reset null
+    image: banking-iam-frontend:${IMAGE_IAM_FRONTEND:-local}
+    environment: !reset {}
+    mem_limit: 48m
+    ports: !override ["0.0.0.0:15173:80"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+  kafka:
+    logging: *log
+    mem_limit: 640m
+    restart: "no"
+    ports: !override ["0.0.0.0:19092:19092"]
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m"
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:19092
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092"]
+      interval: 90s
+      timeout: 30s
+      retries: 3
+      start_period: 45s

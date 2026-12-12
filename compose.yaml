@@ -1,0 +1,183 @@
+name: banking-microservices
+
+x-go-build: &go-build
+  context: .
+  ssh: [default]
+  secrets: [known_hosts]
+
+services:
+  mysql:
+    image: mysql:8.4.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run make setup}
+      REST_DB_PASSWORD: ${REST_DB_PASSWORD:?Run make setup}
+      GRPC_DB_PASSWORD: ${GRPC_DB_PASSWORD:?Run make setup}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./infrastructure/mysql/init.sh:/docker-entrypoint-initdb.d/01-business.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h127.0.0.1 -uroot -e "SELECT 1" >/dev/null 2>&1']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  iam-mysql:
+    image: mysql:8.4.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${IAM_ROOT_PASSWORD:?Run make setup}
+      MYSQL_DATABASE: iam
+      MYSQL_USER: iam_user
+      MYSQL_PASSWORD: ${IAM_DB_PASSWORD:?Run make setup}
+    volumes: [iam-mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h127.0.0.1 -uroot -e "SELECT 1" >/dev/null 2>&1']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.2-alpine
+    command: [redis-server, --appendonly, 'yes']
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  iam:
+    image: banking-iam:local
+    build:
+      <<: *go-build
+      dockerfile: infrastructure/iam/Dockerfile
+      additional_contexts:
+        iam_source: ${IAM_SOURCE:?Set IAM_SOURCE}
+    environment:
+      APP_DSN: iam_user:${IAM_DB_PASSWORD}@tcp(iam-mysql:3306)/iam?parseTime=true
+    secrets: [iam_config, oidc_private_key]
+    volumes:
+      - ./infrastructure/iam/banking-client.sql:/app/integration/banking-client.sql:ro
+      - ./infrastructure/iam/assign-demo-user.sql:/app/integration/assign-demo-user.sql:ro
+    ports: ['127.0.0.1:8081:8081']
+    networks:
+      default:
+        aliases: [iam.localhost]
+    depends_on:
+      iam-mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+
+  iam-seed:
+    image: banking-iam:local
+    profiles: [tools]
+    entrypoint: [/app/bin/seed-admin]
+    environment:
+      APP_DSN: iam_user:${IAM_DB_PASSWORD}@tcp(iam-mysql:3306)/iam?parseTime=true
+    secrets: [iam_seed_password]
+    depends_on:
+      iam-mysql: {condition: service_healthy}
+
+  iam-frontend:
+    build:
+      context: .
+      dockerfile: infrastructure/iam/Dockerfile.frontend
+      additional_contexts:
+        iam_frontend_source: ${IAM_FRONTEND_SOURCE:?Set IAM_FRONTEND_SOURCE}
+    environment:
+      VITE_API_URL: http://iam.localhost:8081/api/v1
+      VITE_APP_NAME: IAM
+    ports: ['127.0.0.1:5173:5173']
+    depends_on: [iam]
+
+  example-service-a:
+    image: banking-example-service-a:local
+    build:
+      <<: *go-build
+      dockerfile: services/example-service-a/dockerfile.api
+    environment:
+      APP_DSN: rest_user:${REST_DB_PASSWORD}@tcp(mysql:3306)/example_rest_db?parseTime=true
+    depends_on:
+      mysql: {condition: service_healthy}
+    restart: unless-stopped
+
+  example-service-b:
+    image: banking-example-service-b:local
+    build:
+      <<: *go-build
+      dockerfile: services/example-service-b/dockerfile.api
+    environment:
+      APP_DSN: grpc_user:${GRPC_DB_PASSWORD}@tcp(mysql:3306)/example_grpc_db?parseTime=true
+    depends_on:
+      mysql: {condition: service_healthy}
+    restart: unless-stopped
+
+  api-gateway:
+    image: banking-api-gateway:local
+    build:
+      <<: *go-build
+      dockerfile: api-gateway/dockerfile.api
+    environment:
+      APP_ITEM_HTTP_URL: http://example-service-a:8080
+      APP_NOTE_GRPC_ADDRESS: example-service-b:50051
+      APP_ITEM_GRPC_ADDRESS: example-service-a:50051
+      APP_NOTE_HTTP_URL: http://example-service-b:8080
+      APP_ALLOWED_ORIGINS: http://iam.localhost:5174
+    ports: ['127.0.0.1:8080:8080']
+    depends_on: [example-service-a, example-service-b, iam]
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      VITE_APP_NAME: Banking Microservices
+      VITE_API_URL: http://localhost:8080/api/v1
+      VITE_OIDC_ISSUER: http://iam.localhost:8081
+      VITE_OIDC_CLIENT_ID: banking-frontend
+      VITE_OIDC_REDIRECT_URI: http://iam.localhost:5174/auth/callback
+      VITE_OIDC_POST_LOGOUT_REDIRECT_URI: http://iam.localhost:5174/auth/signed-out
+      VITE_OIDC_DEFAULT_ROUTE: /items
+    ports: ['127.0.0.1:5174:5174']
+    depends_on: [api-gateway]
+
+  kafka:
+    image: apache/kafka:3.9.1
+    profiles: [kafka]
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    ports: ['127.0.0.1:19092:19092']
+    volumes: [kafka-data:/tmp/kraft-combined-logs]
+
+secrets:
+  iam_seed_password:
+    file: ./.secrets/iam-seed-admin-password
+  known_hosts:
+    file: ${SSH_KNOWN_HOSTS:?Set SSH_KNOWN_HOSTS}
+  iam_config:
+    file: ./.secrets/iam.yaml
+  oidc_private_key:
+    file: ./.secrets/oidc-private.pem
+
+volumes:
+  mysql-data:
+  iam-mysql-data:
+  redis-data:
+  kafka-data:

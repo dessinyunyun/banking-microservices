@@ -1,0 +1,38 @@
+app:
+  name: IAM
+  version: "1.0.0"
+database:
+  dsn: ""
+server:
+  port: ":8081"
+  allowed_origins:
+    - "http://iam.localhost:5173"
+    - "http://iam.localhost:5174"
+redis:
+  address: "redis:6379"
+auth:
+  secretkey: "REPLACE_ACCESS_SECRET"
+  refreshsecretkey: "REPLACE_REFRESH_SECRET"
+  accesstokenexpire: 900
+  refreshtokenexpire: 604800
+  issuer: "iam"
+  audience: "api-users"
+oidc:
+  issuer: "http://iam.localhost:8081"
+  authorization_endpoint_path: "/authorize"
+  token_endpoint_path: "/token"
+  end_session_endpoint_path: "/oidc/logout"
+  jwks_path: "/jwks.json"
+  iam_frontend_login_url: "http://iam.localhost:5173/signin"
+  signing_private_key_file: "/run/secrets/oidc_private_key"
+  signing_key_id: "banking-local-1"
+  authorization_transaction_ttl: 300
+  authorization_code_ttl: 60
+  access_token_ttl: 900
+  browser_session_ttl: 28800
+  browser_session_cookie_name: "banking_iam_session"
+  browser_session_cookie_secure: false
+  browser_session_cookie_same_site: "Lax"
+telemetry:
+  service_name: iam
+  endpoint: "localhost:4318"

@@ -1,0 +1,21 @@
+# Environment and local configuration
+.env
+config/local.yaml
+config/oidc-private.pem
+
+# Go build and test artifacts
+bin/
+tmp/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+report/
+
+# Dependency and editor directories
+vendor/
+.idea/
+.vscode/

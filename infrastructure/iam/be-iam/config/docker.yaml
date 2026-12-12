@@ -1,0 +1,44 @@
+app:
+  name: "IAM"
+  version: "1.0.0"
+
+database:
+  dsn: "myuser:mypassword@tcp(mysql:3306)/rbac?parseTime=true&multiStatements=true"
+
+server:
+  port: :8080
+  allowed_origins:
+    - "http://localhost:5173"
+    - "http://localhost:5174"
+
+auth:
+  secretkey: "REPLACE_LOCALLY"
+  accesstokenexpire: 900
+  refreshsecretkey: "REPLACE_LOCALLY"
+  refreshtokenexpire: 604800
+  issuer: "iam"
+  audience: "api-users"
+
+redis:
+  address: "redis:6379"
+
+oidc:
+  issuer: "http://localhost:8080"
+  authorization_endpoint_path: "/authorize"
+  token_endpoint_path: "/token"
+  end_session_endpoint_path: "/oidc/logout"
+  jwks_path: "/jwks.json"
+  iam_frontend_login_url: "http://localhost:5173/signin"
+  authorization_transaction_ttl: 300
+  authorization_code_ttl: 60
+  access_token_ttl: 900
+  signing_private_key_file: "/run/secrets/oidc-private.pem"
+  signing_key_id: "iam-local-1"
+  browser_session_ttl: 28800
+  browser_session_cookie_name: "iam_browser_session"
+  browser_session_cookie_secure: false
+  browser_session_cookie_same_site: "Lax"
+
+telemetry:
+  service_name: "iam"
+  endpoint: "otel-collector:4318"

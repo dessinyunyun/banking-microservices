@@ -1,0 +1,9 @@
+go 1.26.1
+
+use (
+	./infrastructure/iam/be-iam
+	./api-gateway
+	./contracts
+	./services/example-service-b
+	./services/example-service-a
+)

@@ -1,0 +1,19 @@
+---
+# Mockery Configuration
+# Docs: https://vektra.github.io/mockery/latest/
+
+with-expecter: true
+inpackage: true
+dir: "{{.InterfaceDir}}"
+mockname: "Mock{{.InterfaceName}}"
+outpkg: "{{.PackageName}}"
+filename: "mock_{{.InterfaceName | snakecase | lower}}.go"
+all: true
+
+packages:
+  github.com/dessinyunyun/iam/pkg/module:
+    config:
+      recursive: true
+  github.com/dessinyunyun/iam/pkg/adapter:
+    config:
+      recursive: true
