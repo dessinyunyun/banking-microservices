@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -eu
+test ! -e /opt/banking/state/actions-paused || exit 0
 runner=/home/banking-runner/actions-runner
 test -f "$runner/.runner" || exit 0
 # WSL init has no systemd. A detached process and flock allow safe re-entry.

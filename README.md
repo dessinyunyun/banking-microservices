@@ -4,6 +4,10 @@ Fondasi microservices Go yang dapat dikembangkan secara mandiri. Contoh **Servic
 
 Implementasi ini diturunkan dari source milik Anda, bukan template baru. Ini fondasi berorientasi operasional, **belum divalidasi untuk produksi**. Pengujian otomatis dan fitur distributed system lanjutan di luar scope.
 
+## Memperbarui laptop kedua
+
+Setelah push atau merge ke `main`, jalankan `.\dev.ps1 check` dari root untuk membandingkan versi. Saat siap, jalankan `.\dev.ps1 deploy`. Perintah bekerja satu kali dan hanya membangun aplikasi terdampak. Lihat [panduan deploy manual](docs/ci-cd.md).
+
 ## Referensi yang digunakan
 
 Untuk dua laptop, ikuti [panduan development native](docs/remote-development.md). Lihat [setup server](docs/server.md), [CI/CD](docs/ci-cd.md), dan [inventory](docs/service-inventory.md). Jalur Docker lokal tetap tersedia sebagai alternatif.

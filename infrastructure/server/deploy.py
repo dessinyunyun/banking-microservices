@@ -105,9 +105,15 @@ def deploy(args):
     if args.initial_main:
         if previous or os.getuid() != 0 or git("symbolic-ref", "HEAD") != "refs/heads/main" or os.getenv("GITHUB_ACTIONS"):
             sys.exit("Initial installation requires local main, root and no previous recorded release.")
-    elif os.getenv("GITHUB_REF") != "refs/heads/main" or os.getenv("GITHUB_EVENT_NAME") != "push" or os.getenv("GITHUB_SHA") != head:
-        sys.exit("Deployment requires the matching trusted main push")
-    elif git("rev-parse", "refs/remotes/origin/main") != head:
+    elif args.manual:
+        if (os.getenv("GITHUB_ACTIONS") or ROOT != Path("/home/banking-runner/banking-main")
+                or git("symbolic-ref", "HEAD") != "refs/heads/main"
+                or args.manual != [previous, head] or not valid):
+            sys.exit("Manual deployment requires the verified main checkout and unchanged server revision.")
+        git("merge-base", "--is-ancestor", previous, head)
+    elif os.getenv("GITHUB_REF") != "refs/heads/main" or os.getenv("GITHUB_EVENT_NAME") != "workflow_dispatch" or os.getenv("GITHUB_SHA") != head:
+        sys.exit("Use dev.ps1 deploy from the development laptop.")
+    if not args.initial_main and git("rev-parse", "refs/remotes/origin/main") != head:
         sys.exit("A newer main revision exists. Refusing a stale rollout.")
     if git("status", "--porcelain", "--untracked-files=no"):
         sys.exit("Tracked files differ from the requested revision.")
@@ -178,6 +184,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--plan", action="store_true")
+    actions.add_argument("--manual", nargs=2, metavar=("PREVIOUS", "MAIN"))
     actions.add_argument("--initial-main", action="store_true")
     actions.add_argument("--rollback", action="store_true")
     options = parser.parse_args()

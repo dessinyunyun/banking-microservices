@@ -156,12 +156,17 @@ def migrate(name):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["setup", "install", "start", "migrate-dev", "status", "logs",
+    parser.add_argument("action", choices=["check", "deploy", "setup", "install", "start", "migrate-dev", "status", "logs",
                                           "restart", "kafka-on", "kafka-off", "recover"])
     parser.add_argument("services", nargs="*")
     parser.add_argument("--shared", action="store_true", help="Use main business data (SELECT and INSERT)")
     args = parser.parse_args()
     local = set(args.services)
+    if args.action in ("check", "deploy"):
+        if local or args.shared:
+            parser.error("check and deploy take no service names or flags")
+        from release import release
+        return release(args.action, ROOT, SSH)
     if args.action == "setup":
         return setup()
     if args.action == "recover":

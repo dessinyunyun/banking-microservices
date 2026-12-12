@@ -12,7 +12,7 @@ Laptop kedua adalah mesin development pribadi. Baseline yang diperiksa menggunak
 
 ## Startup dan pemulihan
 
-Task Windows **Banking Server Startup** menjalankan `C:\banking-server\startup.ps1` sesudah login. Salinan versi terkontrol ada di `infrastructure/server/startup.ps1`. Task menunggu Docker, menyimpan IP WSL dan Windows, mencoba memulai runner bila terdaftar, lalu mencatat status container di `C:\banking-server\startup.log`. Wi-Fi terlambat tidak menghalangi daemon. Container utama menggunakan `unless-stopped`. Container yang sengaja dihentikan perlu dinyalakan kembali secara eksplisit. Tidak ada asumsi bahwa WSL akan aktif sebelum login.
+Task Windows **Banking Server Startup** menjalankan `C:\banking-server\startup.ps1` sesudah login. Salinan versi terkontrol ada di `infrastructure/server/startup.ps1`. Task menunggu Docker, menyimpan IP WSL dan Windows, melewati listener jika penanda `actions-paused` ada, lalu mencatat status container di `C:\banking-server\startup.log`. Wi-Fi terlambat tidak menghalangi daemon. Container utama menggunakan `unless-stopped`. Container yang sengaja dihentikan perlu dinyalakan kembali secara eksplisit. Tidak ada asumsi bahwa WSL akan aktif sebelum login.
 
 | Gejala | Langkah pemulihan |
 | --- | --- |
@@ -21,7 +21,7 @@ Task Windows **Banking Server Startup** menjalankan `C:\banking-server\startup.p
 | DHCP laptop utama berubah | Periksa IPv4 Wi-Fi laptop utama dengan `ipconfig`. Dari konsol Windows server buka `wf.msc`, cari aturan inbound OpenSSH TCP 22 yang ada, catat scope lama lalu ganti Remote IP dengan satu IP klien yang sudah diverifikasi. Uji login baru sebelum menutup akses pemulihan. Jangan pilih seluruh subnet. |
 | Docker gagal | Cek log startup, `wsl.exe -d Ubuntu -u root -- service docker status`, `docker info` di WSL dan ruang disk. Verifikasi subnet dan iptables legacy sebelum meninjau konfigurasi lain. |
 | Health gagal | Gunakan `.\dev.ps1 logs nama-service`, periksa dependensi dan lakukan restart terarah. Hindari menjalankan ulang seed atau reset volume. |
-| Reboot terencana | Simpan pekerjaan dan minta persetujuan dulu. Setelah login, cek log task, SSH, IP terkini, health, runner online, sesi browser dan data. Uji menjalankan script manual saja tidak membuktikan startup sesudah reboot. |
+| Reboot terencana | Simpan pekerjaan dan minta persetujuan dulu. Setelah login, cek log task, SSH, IP terkini, health, revisi aktif, sesi browser dan data. Uji menjalankan script manual saja tidak membuktikan startup sesudah reboot. |
 
 ## Bootstrap satu kali pada server baru
 
@@ -30,7 +30,7 @@ Lewati bagian ini bila `/opt/banking/state/initialized` sudah ada. Konfigurasi s
 1. Di Ubuntu WSL sebagai admin, siapkan Git, Python 3, OpenSSL, Bash, util-linux, tar, Docker dengan BuildKit dan Compose yang mendukung `!override` serta `!reset`. Siapkan direktori privat `install -d -m 700 /opt/banking /opt/banking/state /opt/banking/proxy`. Letakkan checkout bersih branch main di `/opt/banking/source`. Untuk instalasi offline GitHub, transfer Git bundle branch main hasil pemindaian melalui SSH dan gunakan `git clone --branch main /lokasi/banking.bundle /opt/banking/source` di server baru. Jangan salin folder kerja yang berisi secret.
 2. Dari root laptop utama dengan akses ke go-common, jalankan `python scripts/sync-go-cache.py`. File modul berversi dikirim melalui SSH ke proxy file lokal. Ulangi bila versi berubah. Tidak ada key GitHub pada image atau runner.
 3. Dari checkout WSL, jalankan `bash infrastructure/server/bootstrap.sh`. Script membuat environment yang belum ada, membangun image satu per satu dan memakai `manage.sh bootstrap`. Urutannya MySQL dan Redis, migrasi IAM, registrasi client, seed superadmin satu kali, migrasi A dan B, provisioning akun native, lalu health aplikasi. Marker mencegah bootstrap rutin. Jika gagal setelah inisialisasi tetapi sebelum revision pertama, periksa health dan jalankan `python3 infrastructure/server/deploy.py --initial-main` dari checkout main bersih sebagai root. Perintah khusus ini ditolak jika revision sudah tercatat.
-4. Pasang script startup yang sudah ditinjau ke lokasi task di atas setelah mencadangkan versi yang ada. Pertahankan task login. Periksa `.\dev.ps1 recover` dari laptop utama. Instalasi runner adalah [langkah terpisah](ci-cd.md).
+4. Pasang script startup yang sudah ditinjau ke lokasi task di atas setelah mencadangkan versi yang ada. Pertahankan task login. Periksa `.\dev.ps1 recover` dari laptop utama. Siapkan [akun deploy manual](ci-cd.md#konfigurasi-server).
 5. Deployment aplikasi menggunakan `/opt/banking/releases/<sha>`, `/opt/banking/state` dan secret runtime terpisah di `/opt/banking/source`. Script admin, bootstrap dan startup di direktori tetap hanya diperbarui setelah review operator. Jangan memberikan runner hak tulis pada script startup Windows.
 
 ## Kapasitas dan keamanan

@@ -1,7 +1,6 @@
 name: Deploy banking development server
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

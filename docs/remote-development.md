@@ -2,6 +2,10 @@
 
 Jalankan perintah PowerShell dari **root project** yang berisi `dev.ps1`. Laptop utama cukup menjalankan editor, satu proses SSH dan aplikasi yang sedang diubah. Server harus sudah melalui [bootstrap server](server.md).
 
+## Memperbarui laptop kedua
+
+Setelah push atau merge ke `main`, jalankan `.\dev.ps1 check` dari root untuk membandingkan versi. Saat siap, jalankan `.\dev.ps1 deploy`. Perintah bekerja satu kali dan hanya membangun aplikasi terdampak. Lihat [panduan deploy manual](ci-cd.md).
+
 ## Mulai bekerja
 
 Jika laptop sudah disiapkan, jalankan satu sesi dan biarkan terminal terbuka.

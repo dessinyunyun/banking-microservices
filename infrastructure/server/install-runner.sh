@@ -5,17 +5,15 @@ set -euo pipefail
 base=/opt/banking
 runner=banking-runner
 home=/home/$runner/actions-runner
-test ! -e "$home/.runner" || { echo "Runner already registered."; exit 0; }
-echo "f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599  $base/state/runner.tar.gz" | sha256sum -c -
+if [[ ${2:-} != --manual-only ]]; then
+  test ! -e "$home/.runner" || { echo "Runner already registered."; exit 0; }
+  echo "f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599  $base/state/runner.tar.gz" | sha256sum -c -
+fi
 if ! id "$runner" >/dev/null 2>&1; then
   useradd --create-home --user-group --shell /bin/bash "$runner"
 fi
 test "$(getent passwd "$runner" | cut -d: -f6)" = /home/$runner
 test "$(id -u "$runner")" -ne 0
-install -d -m 700 -o "$runner" -g "$runner" "$home"
-if ! test -x "$home/config.sh"; then
-  runuser -u "$runner" -- tar xzf - -C "$home" < "$base/state/runner.tar.gz"
-fi
 usermod -aG docker "$runner"
 mkdir -p "$base/releases"
 chgrp "$runner" "$base" "$base/source" "$base/source/.env" "$base/source/.secrets" "$base/state" "$base/releases"
@@ -35,6 +33,14 @@ for file in images.env release-path revision previous.env previous-path previous
     chmod g+r "$base/state/$file"
   fi
 done
+if [[ ${2:-} == --manual-only ]]; then
+  touch "$base/state/actions-paused"
+  exit 0
+fi
+install -d -m 700 -o "$runner" -g "$runner" "$home"
+if ! test -x "$home/config.sh"; then
+  runuser -u "$runner" -- tar xzf - -C "$home" < "$base/state/runner.tar.gz"
+fi
 if [[ ${2:-} == --prepare ]]; then
   runuser -u "$runner" -- bash -eu -c '
     cd ~/actions-runner
